@@ -1,59 +1,283 @@
-/* 1. Set the page colours and the default text style. */
+/* RobCo terminal colours. Reuse these instead of typing the hex again. */
+:root {
+  --bg: #030603;
+  --text: #20d020;
+  --bright: #55ff55;
+  --dim: #0b550b;
+  --glow: rgba(32, 208, 32, 0.35);
+  --glow-bright: rgba(85, 255, 85, 0.45);
+}
+
+/* 1. Fill the real viewport. 100dvh is the visible screen, including a short Pi display. */
+html,
 body {
-  background-color: #161616; /* Dark grey background. */
-  color: #f5f5f5; /* Almost-white text. */
-  font-family: Arial, sans-serif;
-  line-height: 1.4; /* Leave a little space between lines. */
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  scrollbar-gutter: auto !important;
 }
 
-/* 2. Centre the clock on the screen. */
-.site {
-  min-height: 100vh; /* At least the full height of the browser window. */
-  display: flex;
-  justify-content: center; /* Centre horizontally. */
-  align-items: center; /* Centre vertically. */
-  padding: 24px; /* Keep the content away from the screen edges. */
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "VT323", "Courier New", Courier, monospace;
+  line-height: 1.35;
 }
 
-/* 3. Hide the teacher's panel of raw time data. */
+.screen {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  background-color: var(--bg);
+}
+
+/* 2. Hide the teacher's raw data panel. The script still fills it. */
 #output {
   display: none;
 }
 
-/* 4. Centre the text inside the main content area. */
+/* 3. Full-screen terminal. Header and notes stay left. The clock sits in the middle. */
 .main {
-  text-align: center;
-}
-
-/* 5. Put the date parts next to each other, above the clock. */
-.header {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
   display: flex;
-  justify-content: center;
-  flex-wrap: wrap; /* Allow another line on a narrow screen. */
-  gap: 8px; /* Space between the date parts. */
-  margin-bottom: 24px; /* Space between the date and the clock. */
-  font-size: 18px;
-  color: #aaaaaa;
+  flex-direction: column;
+  padding: clamp(16px, 3vw, 48px);
 }
 
-/* 6. Make one row for hours, colon, minutes, colon, seconds. */
+.term-head,
+.boot__text {
+  font-size: clamp(1.05rem, 2.4vw, 1.6rem);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 6px var(--glow);
+}
+
+.dim {
+  color: var(--dim);
+  text-shadow: 0 0 4px rgba(11, 85, 11, 0.6);
+}
+
+.rule {
+  margin: 0.35em 0 0.8em;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.term-head p + p {
+  margin-top: 0.15em;
+}
+
+/* 4. The clock is the one bright thing on the screen. */
+.clock-block {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  min-height: 0;
+  padding: clamp(8px, 2vh, 24px) 0;
+}
+
+.clock-label,
+.date {
+  font-size: clamp(1.1rem, 3vh, 1.8rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 6px var(--glow);
+}
+
+/* White artwork, painted with the terminal green. Black lines stay open. */
+.vaultboy {
+  display: block;
+  width: clamp(72px, 18vh, 180px);
+  aspect-ratio: 250 / 440;
+  margin: 0 auto 0.45em;
+  background-color: var(--bright);
+  -webkit-mask: url("../images/vaultboy.png") center / contain no-repeat;
+  mask: url("../images/vaultboy.png") center / contain no-repeat;
+  filter: drop-shadow(0 0 8px var(--glow-bright));
+}
+
+.clock-label {
+  margin-bottom: 0.6em;
+}
+
+.date {
+  margin-top: 0.7em;
+}
+
 .clock {
   display: grid;
-  grid-template-columns: auto auto auto auto auto; /* Five columns. */
-  gap: 8px;
-  font-family: monospace; /* Every character has the same width. */
-  font-size: 80px;
-  line-height: 1;
+  grid-template-columns: auto auto auto auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 0.06em;
+  color: var(--bright);
+  font-size: clamp(3.4rem, 16vmin, 9rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.85;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0 4px var(--glow-bright),
+    0 0 14px var(--glow);
 }
 
-/* 7. Give just the seconds a different colour. */
-#second {
-  color: #b5df75;
+/* 5. Block cursor, used while the terminal is booting. */
+.cursor {
+  color: var(--bright);
+  text-shadow: 0 0 6px var(--glow-bright);
+  animation-name: blink;
+  animation-duration: 1.05s;
+  animation-timing-function: steps(1);
+  animation-iteration-count: infinite;
 }
 
-/* 8. Use smaller numbers when the browser is 600px wide or less. */
-@media (max-width: 600px) {
+@keyframes blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 6. Startup covers the clock until the lines have finished. The clock script still runs. */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  padding: clamp(20px, 4vw, 56px);
+  background-color: var(--bg);
+}
+
+.boot--done {
+  display: none;
+}
+
+.boot__text {
+  white-space: pre-wrap;
+}
+
+/* 7. A rare, small dip in brightness. */
+.screen {
+  animation-name: flicker;
+  animation-duration: 9s;
+  animation-timing-function: steps(1);
+  animation-iteration-count: infinite;
+}
+
+@keyframes flicker {
+  0%,
+  91%,
+  94%,
+  100% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.93;
+  }
+  93% {
+    opacity: 0.97;
+  }
+}
+
+/* 8. Scanlines, grain, and darker corners over the whole glass. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+body::before {
+  z-index: 5;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+body::after {
+  z-index: 6;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.16) 0,
+      rgba(0, 0, 0, 0.16) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  background-size: 140px 140px, auto;
+}
+
+/* 9. Less motion when the viewer asks for it. The clock itself still updates. */
+@media (prefers-reduced-motion: reduce) {
+  .boot {
+    display: none;
+  }
+
+  .cursor,
+  .screen {
+    animation: none;
+  }
+}
+
+/* 10. A 1024×600 panel. Keep the header and Vault Boy from colliding. */
+@media (max-height: 640px) and (min-height: 521px) {
+  .main {
+    padding: 16px 20px;
+  }
+
+  .term-head {
+    font-size: 1.35rem;
+    line-height: 1.25;
+  }
+
+  .vaultboy {
+    width: 92px;
+    margin-bottom: 0.25em;
+  }
+
+  .clock-label {
+    margin-bottom: 0.3em;
+  }
+
+  .date {
+    margin-top: 0.35em;
+  }
+}
+
+/* 11. Short displays, such as an 800×480 Pi screen. */
+@media (max-height: 520px) {
+  .main,
+  .boot {
+    padding: 12px 16px;
+  }
+
+  .term-head,
+  .boot__text {
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+
+  .vaultboy {
+    width: 78px;
+    margin-bottom: 0.2em;
+  }
+
   .clock {
-    font-size: 44px;
+    font-size: clamp(2.8rem, 22vh, 4.6rem);
+  }
+
+  .clock-label {
+    margin-bottom: 0.25em;
+  }
+
+  .date {
+    margin-top: 0.35em;
   }
 }
