@@ -1,6 +1,6 @@
 <!doctype html>
 
-<html lang="en">
+<html lang="et">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,7 +12,7 @@
     <script src="assets/scripts/utilities.js"></script>
     <script src="assets/scripts/time.js"></script>
     <script src="assets/scripts/script.js"></script>
-    <title>Meistriklass</title>
+    <title>Cyberdeck Clock</title>
   </head>
   <body>
     <div class="site">
@@ -29,7 +29,10 @@
         <!-- Kell -->
         <div class="clock">
           <p id="hour" class="clock__unit"></p>
+          <!-- These colons stay still; JavaScript updates only the numbers. -->
+          <span aria-hidden="true">:</span>
           <p id="minute" class="clock__unit"></p>
+          <span aria-hidden="true">:</span>
           <p id="second" class="clock__unit"></p>
         </div>
       </main>

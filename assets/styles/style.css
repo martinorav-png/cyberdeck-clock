@@ -1,93 +1,59 @@
-body * {
-  font-feature-settings:
-    "kern" 1,
-    "ss02" 1,
-    "ss04" 1,
-    "ss05" 1,
-    "zero" 1;
-}
-
+/* 1. Set the page colours and the default text style. */
 body {
-  font-family: var(--font-family);
-  font-size: 0.85rem;
-  line-height: 1.25;
-  letter-spacing: 4%;
+  background-color: #161616; /* Dark grey background. */
+  color: #f5f5f5; /* Almost-white text. */
+  font-family: Arial, sans-serif;
+  line-height: 1.4; /* Leave a little space between lines. */
 }
 
+/* 2. Centre the clock on the screen. */
 .site {
-  position: relative;
-  min-height: 100dvh;
-
+  min-height: 100vh; /* At least the full height of the browser window. */
   display: flex;
+  justify-content: center; /* Centre horizontally. */
+  align-items: center; /* Centre vertically. */
+  padding: 24px; /* Keep the content away from the screen edges. */
 }
 
+/* 3. Hide the teacher's panel of raw time data. */
 #output {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  min-width: 50ch;
-  padding: 0.5rem;
-  flex: 1;
-
-  background-color: black;
-  color: white;
-  font-variation-settings:
-    "MONO" 100,
-    "DRKM" 1;
+  display: none;
 }
 
+/* 4. Centre the text inside the main content area. */
 .main {
-  flex: 3;
-
-  display: flex;
-  flex-flow: column;
+  text-align: center;
 }
 
+/* 5. Put the date parts next to each other, above the clock. */
 .header {
-  position: relative;
-
   display: flex;
-  background-color: grey;
+  justify-content: center;
+  flex-wrap: wrap; /* Allow another line on a narrow screen. */
+  gap: 8px; /* Space between the date parts. */
+  margin-bottom: 24px; /* Space between the date and the clock. */
+  font-size: 18px;
+  color: #aaaaaa;
 }
 
-.header__unit {
-  padding: 0.25rem;
-
-  background-color: cyan;
-}
-
-.header__unit:nth-child(2) {
-  background-color: red;
-}
-
-.header__unit:nth-child(3) {
-  background-color: lime;
-}
-
-.header__unit:nth-child(4) {
-  background-color: orange;
-}
-
+/* 6. Make one row for hours, colon, minutes, colon, seconds. */
 .clock {
-  position: relative;
-  flex: 1;
-
-  display: flex;
-  flex-flow: column;
+  display: grid;
+  grid-template-columns: auto auto auto auto auto; /* Five columns. */
+  gap: 8px;
+  font-family: monospace; /* Every character has the same width. */
+  font-size: 80px;
+  line-height: 1;
 }
 
-.clock__unit {
-  padding: 0.25rem;
-
-  background-color: lightpink;
-
-  transition: flex 1s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+/* 7. Give just the seconds a different colour. */
+#second {
+  color: #b5df75;
 }
 
-.clock__unit:nth-child(2) {
-  background-color: lightgreen;
-}
-
-.clock__unit:nth-child(3) {
-  background-color: beige;
+/* 8. Use smaller numbers when the browser is 600px wide or less. */
+@media (max-width: 600px) {
+  .clock {
+    font-size: 44px;
+  }
 }
