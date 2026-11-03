@@ -1,7 +1,22 @@
 # Working on the cyberdeck clock
 
-Read `PROJECT_CONTEXT.md` at the start of a task for the project handoff,
-verified setup, and open issues. The current user's request determines scope.
+At the start of a new task, before reading the handoff or editing files:
+
+1. Check `git status --short --branch`, the current branch, and `origin`.
+2. Run `git fetch origin` to check for new GitHub commits. If fetch fails,
+   report that freshness could not be verified; do not claim to be up to date.
+3. If the current branch is `main` and the working tree is clean, run
+   `git merge --ff-only origin/main`. This applies a fast-forward update
+   without changing local commits or creating a merge commit.
+4. If there are local edits, a different branch, a detached HEAD, or diverging
+   commits, preserve the checkout and report its state. Do not automatically
+   stash, reset, rebase, switch branches, or force-push to make a pull succeed.
+   Continue only with work that does not conflict with those changes.
+5. After syncing, reread this file in case the instructions changed, then read
+   `PROJECT_CONTEXT.md` for the project handoff, verified setup, and open issues.
+
+The current user's request determines scope. A request to inspect a specific
+revision or work offline overrides the startup sync.
 
 - Martin is learning HTML, CSS, and JavaScript. Keep changes easy to explain;
   use plain language, small steps, and useful comments when teaching.
