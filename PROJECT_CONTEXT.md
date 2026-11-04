@@ -1,6 +1,6 @@
 # Cyberdeck clock — handoff
 
-Updated 2026-11-03. Owner: Martin Orav. This file summarizes the setup chat;
+Updated 2026-11-04. Owner: Martin Orav. This file summarizes the setup chat;
 it does not reproduce the entire conversation or its attachments.
 
 ## Purpose and preferences
@@ -33,6 +33,10 @@ The teacher points to https://www.w3schools.com/css/ for CSS properties.
 ## Repository and current app
 
 - Martin's private repository: https://github.com/martinorav-png/cyberdeck-clock
+- Public clock URL: https://martinorav-png.github.io/cyberdeck-clock/
+- GitHub Pages uses `.github/workflows/pages.yml` to deploy `index.html` and
+  `assets/` when website files change on `main`, or on manual dispatch. The
+  repository remains private; handoff notes are excluded from the site.
 - Main development branch: `main`.
 - Pi checkout: `/home/martin/Projects/cyberdeck-clock`.
 - Codex app remote project label: `clock`; host: `Cyberdeck Pi`.

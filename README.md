@@ -1,3 +1,11 @@
+# Cyberdeck clock
+
+Live clock: **https://martinorav-png.github.io/cyberdeck-clock/**
+
+GitHub Pages deploys automatically when `index.html`, `assets/`, or the Pages
+workflow changes on `main`. The workflow publishes only `index.html` and
+`assets/`; project notes are not included in the website.
+
 # `TIME` kasutamine
 
 `TIME` tagastab kuupäeva ja kellaaja andmed _objectina_.
