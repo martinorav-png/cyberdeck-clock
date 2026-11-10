@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="et">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Värv</title>
+    <link rel="stylesheet" href="sketch.css?v=10" />
+  </head>
+  <body class="study">
+    <div class="scrub">
+      <a class="back" href="index.html">Back</a>
+      <span id="scrub-label">00:00</span>
+      <input id="scrub" type="range" min="0" max="1439" value="0" aria-label="Kellaaeg" />
+      <button type="button" id="scrub-speed" aria-pressed="false">1x</button>
+      <button type="button" id="scrub-sync">Sync</button>
+    </div>
+    <main class="journey">
+      <div class="journey__stage">
+        <section class="journey__now" aria-label="Praegune tund">
+          <div class="journey__field" id="now-field"></div>
+        </section>
+        <aside class="journey__day" aria-label="Ööpäev">
+          <div class="journey__field" id="day-field">
+            <span class="journey__mark" id="day-mark" aria-hidden="true"></span>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <script src="../assets/scripts/utilities.js"></script>
+    <script src="../assets/scripts/time.js?v=3"></script>
+    <script src="studio.js?v=9"></script>
+    <script src="varv.js?v=11"></script>
+  </body>
+</html>

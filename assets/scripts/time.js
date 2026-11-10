@@ -1,8 +1,8 @@
 const TIME = (() => {
   const params = new URLSearchParams(location.search);
-  const realStart = Date.now();
-  const speed = Number(params.get("speed")) || 1;
-  const freeze = params.has("freeze");
+  let realStart = Date.now();
+  let speed = Number(params.get("speed")) || 1;
+  let frozen = params.has("freeze");
   const isRealTime = !["date", "time", "speed", "freeze"].some((key) =>
     params.has(key),
   );
@@ -14,14 +14,36 @@ const TIME = (() => {
     base.setFullYear(y, m - 1, d);
   }
   if (params.has("time")) {
-    const [hh, mm] = params.get("time").split(":").map(Number);
-    base.setHours(hh, mm || 0, 0, 0);
+    const parts = params.get("time").split(":").map(Number);
+    base.setHours(parts[0] || 0, parts[1] || 0, parts[2] || 0, 0);
   }
   simStart = base.getTime();
 
+  function shownNow() {
+    if (frozen) return simStart;
+    return simStart + (Date.now() - realStart) * speed;
+  }
+
   function currentDate() {
-    if (freeze) return new Date(simStart);
-    return new Date(simStart + (Date.now() - realStart) * speed);
+    return new Date(shownNow());
+  }
+
+  function setSpeed(next) {
+    const shown = shownNow();
+    const rate = Number(next);
+    speed = rate > 0 ? rate : 1;
+    frozen = false;
+    realStart = Date.now();
+    simStart = shown;
+  }
+
+  function seekMinutes(total) {
+    const shown = new Date(shownNow());
+    const minutes = ((Number(total) % 1440) + 1440) % 1440;
+    shown.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+    frozen = false;
+    realStart = Date.now();
+    simStart = shown.getTime();
   }
 
   function dayOfYear(d) {
@@ -113,6 +135,7 @@ const TIME = (() => {
       minute: d.getMinutes(),
       minutesProgress: d.getMinutes() / 60,
       second: d.getSeconds(),
+      millisecond: d.getMilliseconds(),
       secondsProgress: d.getSeconds() / 60,
     });
   }
@@ -147,9 +170,9 @@ const TIME = (() => {
     if (t.dayOfYear !== last.dayOfYear || t.year !== last.year)
       listeners.day.forEach((fn) => fn(t));
     last = t;
-  }, 250);
+  }, 100);
 
-  return { now, at, on };
+  return { now, at, on, setSpeed, seekMinutes, getSpeed: () => speed };
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
