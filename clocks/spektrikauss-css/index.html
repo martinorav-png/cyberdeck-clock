@@ -1,0 +1,25 @@
+<!doctype html>
+
+<html lang="et">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spektrikauss (CSS)</title>
+
+    <link rel="stylesheet" href="style.css" />
+
+    <!-- The teacher's files, the same ones the class clocks use: utilities.js first, because TIME needs it -->
+    <script src="../../assets/scripts/utilities.js"></script>
+    <script src="../../assets/scripts/time.js"></script>
+    <script src="script.js"></script>
+  </head>
+
+  <body>
+    <div class="stage">
+      <div class="glow"></div>
+
+      <!-- script.js puts 24 <div class="ring"> in here, one for every hour -->
+      <div class="bowl" id="bowl"></div>
+    </div>
+  </body>
+</html>

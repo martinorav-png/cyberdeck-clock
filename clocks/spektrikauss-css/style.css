@@ -1,0 +1,146 @@
+/* SPEKTRIKAUSS, drawn with CSS only.
+
+   script.js gives the page three variables: --hour, --minute and --second.
+   Every ring (24 of them) also knows its own number: --i, from 0 to 23.
+   The rest is maths in the CSS.
+
+   To try another time, add this to the address:  ?time=09:41  or  ?time=23:58&speed=20 */
+
+/* A small reset, so the page has no margins and no scrollbars. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #040304;
+  overflow: hidden;
+}
+
+/* --fill is a number that changes a little every second. Telling the browser that it is a
+   <number> lets CSS slide it smoothly from one value to the next (see "transition" below). */
+@property --fill {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* ---------- the stage: the box we look at the bowl through ---------- */
+
+.stage {
+  --size: min(60vw, 100vh); /* how wide the flat bowl is (the tilt and the perspective make it look wider) */
+
+  position: relative;
+  height: 100dvh;
+
+  display: grid;
+  place-items: center;
+
+  perspective: 1100px; /* things further away look smaller: this is what makes it 3D */
+}
+
+/* A soft glow behind the bowl. Its colour is the colour of the current minute:
+   the hue is 0 to 360, and the minute is 0 to 59, so every minute is 6 degrees round the wheel. */
+.glow {
+  position: absolute;
+  width: calc(var(--size) * 1.25);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: scaleY(0.6) translateY(8%);
+  background: radial-gradient(
+    closest-side,
+    hsl(calc((var(--minute) + var(--second) / 60) * 6) 90% 50% / 0.4),
+    transparent
+  );
+}
+
+/* ---------- the bowl ---------- */
+
+.bowl {
+  position: relative;
+  width: var(--size);
+  aspect-ratio: 1;
+
+  /* First move the bowl up a little, then tip the flat disc backwards,
+     so we look at it from the front instead of from above. */
+  transform-style: preserve-3d;
+  transform: translateY(6.5%) rotateX(58deg);
+}
+
+/* ---------- one ring = one hour ---------- */
+
+.ring {
+  /* How big is this ring? The hole in the middle is 22% of the bowl, and the 24 rings share the
+     other 78%. --outer is where this ring ends and --inner is where it starts
+     (the same as where the ring before it ends). Both are a fraction of the bowl: 0 to 1. */
+  --outer: calc(0.22 + 0.78 * (var(--i) + 1) / 24);
+  --inner: calc(0.22 + 0.78 * var(--i) / 24);
+
+  /* How much of the ring is full of colour, from 0 (empty) to 1 (completely full)?
+       - a ring from an earlier hour:  hour - i  is 1 or more  -> full
+       - the ring of the current hour: hour - i  is 0, and the minutes and seconds add up -> partly full
+       - a ring of a later hour:       hour - i  is negative   -> empty
+     clamp(0, ..., 1) keeps the answer between 0 and 1. */
+  --fill: clamp(0, var(--hour) + var(--minute) / 60 + var(--second) / 3600 - var(--i), 1);
+
+  /* Is this the ring we are on right now? 1 = yes, 0 = no.
+     The distance between the ring and the hour is 0 for the current ring, and 1 or more for the others. */
+  --is-current: calc(1 - min(1, max(var(--hour) - var(--i), var(--i) - var(--hour))));
+
+  /* How bright is this ring? sin() makes a smooth hill over the day: the rings around midnight
+     are dark and the rings around noon are bright. The current ring is a little brighter. */
+  --light: calc(28 + 40 * sin(calc((var(--i) + 0.5) * 7.5deg)) + 10 * var(--is-current));
+  --colour: 85% calc(var(--light) * 1%); /* saturation and lightness, used in the wheel below */
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--outer) * 100%);
+  aspect-ratio: 1;
+
+  /* Centre the ring, then lift it: the further out the ring is, the higher it sits.
+     The outside rings sit high and the inside ones sit low, and that makes a bowl. */
+  transform: translate(-50%, -50%) translateZ(calc(var(--i) * 4px));
+
+  /* Three pictures stacked on each other, the first one is on top:
+       1. dark lines every 6 degrees, so the ring is cut into 60 cells (one for every minute)
+       2. a dark cover over the part of the ring that is not full yet
+       3. the colour wheel: red at the top, then yellow, green, cyan, blue, magenta, and back to red */
+  background:
+    repeating-conic-gradient(transparent 0 5.2deg, #040304 5.2deg 6deg),
+    conic-gradient(
+      transparent calc(var(--fill) * 360deg),
+      rgb(4 3 4 / calc(0.8 - 0.4 * var(--is-current))) 0
+    ),
+    conic-gradient(
+      hsl(0 var(--colour)),
+      hsl(60 var(--colour)),
+      hsl(120 var(--colour)),
+      hsl(180 var(--colour)),
+      hsl(240 var(--colour)),
+      hsl(300 var(--colour)),
+      hsl(360 var(--colour))
+    );
+
+  /* The ring is drawn as a full disc, so cut out the middle. The mask is see-through up to the
+     inner edge, solid up to the outer edge, and see-through again after that. */
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(var(--inner) / var(--outer) * 100%),
+    #000 calc(var(--inner) / var(--outer) * 100% + 1%),
+    #000 99%,
+    transparent 100%
+  );
+
+  /* when --fill changes, slide to the new value in one second instead of jumping */
+  transition: --fill 1s linear;
+}
+
+/* People who asked their computer for less motion get no sliding. */
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    transition: none;
+  }
+}
