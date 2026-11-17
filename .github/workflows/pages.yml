@@ -6,6 +6,7 @@ on:
     paths:
       - index.html
       - assets/**
+      - clocks/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -36,6 +37,7 @@ jobs:
           mkdir _site
           cp index.html _site/
           cp -R assets _site/assets
+          cp -R clocks _site/clocks
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v4

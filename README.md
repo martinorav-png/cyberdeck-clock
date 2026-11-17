@@ -2,9 +2,18 @@
 
 Live clock: **https://martinorav-png.github.io/cyberdeck-clock/**
 
-GitHub Pages deploys automatically when `index.html`, `assets/`, or the Pages
-workflow changes on `main`. The workflow publishes only `index.html` and
-`assets/`; project notes are not included in the website.
+Other clocks (each one is a single standalone file, made for the 7 inch 1024 x 600 screen):
+
+- **Päike** (sun, moon and sea in ASCII, with glow): **https://martinorav-png.github.io/cyberdeck-clock/clocks/paike-clock.html**
+- **ASCII kell** (simple version, easy to read the code): **https://martinorav-png.github.io/cyberdeck-clock/clocks/ascii-clock.html**
+
+Add `?preview` to a clock's address to see it inside a 1024 x 600 screen frame.
+Päike also gets a time-of-day slider in preview mode. The small box in its top left
+corner shows a seconds bar, coloured by the time of day.
+
+GitHub Pages deploys automatically when `index.html`, `assets/`, `clocks/`, or the Pages
+workflow changes on `main`. The workflow publishes only `index.html`, `assets/` and
+`clocks/`; project notes are not included in the website.
 
 # `TIME` kasutamine
 

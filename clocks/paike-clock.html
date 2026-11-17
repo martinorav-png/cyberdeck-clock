@@ -55,6 +55,32 @@
         height: var(--screen-h);
         border-radius: 3px;
       }
+      /* the little box in the top left corner: ticks the seconds bar on and off */
+      .bar-toggle {
+        position: absolute;
+        left: 8px;
+        top: 6px;
+        z-index: 2;
+        display: flex;
+        opacity: 0.28; /* quiet until you point at it */
+        cursor: pointer;
+      }
+      .bar-toggle:hover,
+      .bar-toggle:focus-within {
+        opacity: 1;
+      }
+      .bar-toggle input {
+        margin: 0;
+        width: 14px;
+        height: 14px;
+        accent-color: #ff9a3c;
+        cursor: pointer;
+      }
+      body.preview .bar-toggle {
+        left: 34px;
+        top: 32px;
+      }
+
       .scrub {
         display: none;
       }
@@ -105,6 +131,9 @@
   <body>
     <div class="bezel">
       <canvas id="scene" aria-label="Päike"></canvas>
+      <label class="bar-toggle" title="Show the seconds bar">
+        <input type="checkbox" id="bar-toggle" aria-label="Show the seconds bar" />
+      </label>
       <div class="tag"></div>
       <div class="scrub">
         <span id="scrub-label">00:00</span>
@@ -118,7 +147,8 @@
       //
       //   hour    -> where the sun (or the moon, at night) is on its trip across the sky
       //   minute  -> the clouds drift a little further, the sky changes colour
-      //   second  -> the rays turn, the sea glitters, and the bar under the time fills up
+      //   second  -> the rays turn and the sea glitters (and, if you tick the little box in the
+      //              top left corner, a bar under the time fills up once a minute)
       //
       // The picture is drawn as characters on a black layer. Then that layer is
       //   - blurred a few times and added back on top      (the glow)
@@ -139,8 +169,6 @@
       const RAMP = " .:-=+*?o%#MN@";
       const LEVELS = RAMP.length;
       const HORIZON = 0.7; // the sea starts 70% of the way down
-      const WEEKDAYS = ["pühapäev", "esmaspäev", "teisipäev", "kolmapäev", "neljapäev", "reede", "laupäev"];
-      const MONTHS = ["jaanuar", "veebruar", "märts", "aprill", "mai", "juuni", "juuli", "august", "september", "oktoober", "november", "detsember"];
 
       // big digits, 3 pixels wide and 5 tall ("1" = a filled pixel)
       const DIGITS = {
@@ -167,6 +195,26 @@
       // Keys: 1 = real size, F = fit to the window.
       let previewSize = null;
       let scrubMinutes = null; // null = follow the real clock; a number = the slider has set the time
+
+      // ---------- the seconds bar ----------
+      // Tick the little box in the top left corner to show a bar that fills once a minute.
+      // The page remembers your choice, so it is still ticked next time.
+      let showSecondsBar = false;
+      try {
+        showSecondsBar = localStorage.getItem("paike-seconds-bar") === "1";
+      } catch (e) {
+        // no storage available: the box simply starts unticked
+      }
+      const barBox = document.getElementById("bar-toggle");
+      barBox.checked = showSecondsBar;
+      barBox.addEventListener("change", () => {
+        showSecondsBar = barBox.checked;
+        try {
+          localStorage.setItem("paike-seconds-bar", showSecondsBar ? "1" : "0");
+        } catch (e) {
+          // fine, it just will not be remembered
+        }
+      });
       if (params.has("preview")) {
         const m = /^(\d+)x(\d+)$/.exec(params.get("preview"));
         previewSize = m ? [Number(m[1]), Number(m[2])] : [1024, 600];
@@ -369,6 +417,7 @@
           aspect: (cols * cw) / (rows * ch), // how much wider than tall the picture is
           over: new Array(cols * rows), // characters of the time/date written on top
           halo: new Uint8Array(cols * rows), // dark margin around them so they stay readable
+          overColor: new Array(cols * rows), // colour of the seconds bar (the other text is cream)
         };
         return grid;
       }
@@ -456,11 +505,12 @@
 
       // ---------- writing the time on top of the picture ----------
 
-      function writeText(g, text, row, startCol) {
+      function writeText(g, text, row, startCol, color) {
         for (let i = 0; i < text.length; i += 1) {
           const c = startCol + i;
           if (c < 0 || c >= g.cols || row < 0 || row >= g.rows) continue;
           g.over[row * g.cols + c] = text[i];
+          if (color) g.overColor[row * g.cols + c] = color;
           markHalo(g, c, row);
         }
       }
@@ -477,6 +527,7 @@
 
       function writeClock(g, t) {
         g.over.fill(undefined);
+        g.overColor.fill(undefined);
         g.halo.fill(0);
 
         // each pixel of a big digit is `pw` characters wide and `scale` rows tall,
@@ -515,21 +566,26 @@
           col += (shape[0].length + 1) * pw * scale;
         }
 
-        // the date, under the time
-        const date = (WEEKDAYS[t.weekday] + " " + t.day + ". " + MONTHS[t.month]).toUpperCase();
+        // the date, as numbers only, under the time: DD-MM
+        const date = pad(t.day) + "-" + pad(t.month + 1);
         const dateRow = topRow + height + 2;
         writeText(g, date, dateRow, Math.round((g.cols - date.length) / 2));
 
-        // the seconds as a bar of characters: [=========>.........]  37
-        const barWidth = Math.min(60, g.cols - 12);
-        const filled = Math.floor((t.second / 60) * barWidth);
-        let bar = "[";
-        for (let i = 0; i < barWidth; i += 1) bar += i < filled ? "=" : i === filled ? ">" : ".";
-        bar += "] " + pad(t.second);
-        writeText(g, bar, dateRow + 2, Math.round((g.cols - bar.length) / 2));
+        // the seconds as a bar of characters, like [=========>.........]  37
+        // (only when the little box in the top left corner is ticked)
+        if (showSecondsBar) {
+          const barWidth = Math.min(60, g.cols - 12);
+          const filled = Math.floor((t.second / 60) * barWidth);
+          let bar = "[";
+          for (let i = 0; i < barWidth; i += 1) bar += i < filled ? "=" : i === filled ? ">" : ".";
+          bar += "] " + pad(t.second);
+          // Colour coded to the time of day: blue at night, then violet and pink around
+          // sunrise and sunset, then orange when the sun is high (the same blue and orange
+          // as the moon and the sun in the picture).
+          const hue = lerp(214, 392, daylight(t.hourF)) % 360;
+          writeText(g, bar, dateRow + 2, Math.round((g.cols - bar.length) / 2), "hsl(" + hue.toFixed(0) + ", 90%, 68%)");
+        }
       }
-
-      // ---------- drawing one picture ----------
 
       // ---------- glow, colour fringes, scanlines ----------
 
@@ -537,7 +593,48 @@
       const qualityForced = params.has("fx");
       let scanlines = null;
 
+      // How much of its glow the clock text keeps: 1 = the full glow, 0 = none.
+      const TEXT_GLOW = 0.5;
+
+      // x, y, character, colour, x, y, character, colour ... for every character of the clock text
+      function drawClockText(context, list) {
+        for (let k = 0; k < list.length; k += 4) {
+          context.fillStyle = list[k + 3];
+          context.fillText(list[k + 2], list[k], list[k + 1]);
+        }
+      }
+
+      // The glow is made from shrunken copies of the picture that have no clock text on them.
+      // The text is added to the first copy at only TEXT_GLOW of its strength, so it glows less.
+      function addTextGlow(g, step) {
+        const x = step.x;
+        x.save();
+        x.setTransform(g.dpr / step.d, 0, 0, g.dpr / step.d, 0, 0);
+        x.globalAlpha = TEXT_GLOW;
+        x.font = g.fs + 'px "VT323", monospace';
+        x.textAlign = "center";
+        x.textBaseline = "middle";
+        drawClockText(x, g.overList);
+        x.restore();
+      }
+
       function composite(g, phase) {
+        // 1. Make the blurred copies of the picture (without the clock text).
+        //    Each copy is half the size of the one before; the smaller the copy, the wider the glow.
+        if (quality >= 1) {
+          let from = layer;
+          blurSteps.forEach((step, n) => {
+            step.x.imageSmoothingEnabled = true;
+            step.x.imageSmoothingQuality = "high";
+            step.x.drawImage(from, 0, 0, step.c.width, step.c.height);
+            if (n === 0) addTextGlow(g, step);
+            from = step.c;
+          });
+        }
+
+        // 2. Now put the clock text on the sharp layer.
+        drawClockText(lctx, g.overList);
+
         const W = g.W;
         const H = g.H;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -578,15 +675,7 @@
         }
 
         if (quality >= 1) {
-          // Glow: shrink the layer again and again (each copy is half the size of the last),
-          // then stretch the small copies back up. Stretching blurs them.
-          let from = layer;
-          for (const step of blurSteps) {
-            step.x.imageSmoothingEnabled = true;
-            step.x.imageSmoothingQuality = "high";
-            step.x.drawImage(from, 0, 0, step.c.width, step.c.height);
-            from = step.c;
-          }
+          // Glow: stretch the small copies made above back up to full size. Stretching blurs them.
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
           ctx.globalAlpha = 0.9;
@@ -656,6 +745,8 @@
 
         const unit = g.rows * g.ch; // the picture height in pixels
         let lastStyle = "";
+        const overList = []; // the clock text, collected here and drawn in composite()
+        g.overList = overList;
 
         for (let row = 0; row < g.rows; row += 1) {
           for (let col = 0; col < g.cols; col += 1) {
@@ -666,9 +757,9 @@
             let style;
 
             if (g.over[i] !== undefined) {
-              // part of the time or date
-              ch = g.over[i];
-              style = pal.cream;
+              // part of the clock text (time, date, bar): drawn later, so it can glow less
+              overList.push(x, y, g.over[i], g.overColor[i] || pal.cream);
+              continue;
             } else {
               shade((col * g.cw) / unit, row / g.rows, col, row, b, light, phase, cloudShift);
               const lively = spot.kind ? 1 : 0; // sun and moon shimmer more than sky and sea

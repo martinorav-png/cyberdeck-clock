@@ -58,8 +58,8 @@
         text-shadow:
           -0.6px 0 rgba(255, 0, 50, 0.4),
           0.6px 0 rgba(0, 136, 255, 0.4),
-          0 0 8px #ffb347,
-          0 0 22px #ff7a1a;
+          0 0 4px rgba(255, 179, 71, 0.8),
+          0 0 10px rgba(255, 122, 26, 0.45);
       }
 
       /* ---------- 3. Preview mode: add ?preview to the address ----------
@@ -144,11 +144,22 @@
         return cells;
       }
 
+      // The date, written small under the time as plain characters, e.g. "18-11".
+      // Returns a Map from a position (like "58,24") to the character that goes there.
+      function dateCells(text) {
+        const cells = new Map();
+        const startX = Math.floor((COLS - text.length) / 2);
+        const row = Math.floor((ROWS - 5 * PIXEL_H) / 2) + 5 * PIXEL_H + 2; // two rows under the digits
+        for (let i = 0; i < text.length; i += 1) cells.set(startX + i + "," + row, text[i]);
+        return cells;
+      }
+
       // STEP 2: build one picture, as text.
       function drawFrame() {
         const now = new Date();
         const text = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
         const digits = digitCells(text, now.getSeconds() % 2 === 0); // the colon blinks
+        const date = dateCells(pad(now.getDate()) + "-" + pad(now.getMonth() + 1)); // day-month, e.g. 18-11
 
         const time = now.getTime() / 1000; // seconds since 1970, with decimals: always growing
         let html = "";
@@ -159,9 +170,14 @@
             // Because `time` grows, the waves slide along: that is the animation.
             const wave = Math.sin(x * 0.1 + time) + Math.sin(y * 0.4 - time * 1.5);
 
-            if (digits.has(x + "," + y)) {
+            const key = x + "," + y; // this position, written like "12,7"
+
+            if (digits.has(key)) {
               // a digit: # or @, switching with the wave, so the digits shimmer
               html += "<b>" + (wave > 0 ? "#" : "@") + "</b>";
+            } else if (date.has(key)) {
+              // a character of the date
+              html += "<b>" + date.get(key) + "</b>";
             } else {
               // background: turn the wave (-2 to 2) into a position in SHADES (0 to 4)
               const shade = Math.floor(((wave + 2) / 4) * (SHADES.length - 0.001));
