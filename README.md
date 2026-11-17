@@ -6,9 +6,10 @@ Other clocks (each one is a single standalone file, made for the 7 inch 1024 x 6
 
 - **Päike** (sun, moon and sea in ASCII, with glow): **https://martinorav-png.github.io/cyberdeck-clock/clocks/paike-clock.html**
 - **ASCII kell** (simple version, easy to read the code): **https://martinorav-png.github.io/cyberdeck-clock/clocks/ascii-clock.html**
+- **Spektrikauss** (the day as a colour bowl: 24 hour rings of 60 minute cells, no text): **https://martinorav-png.github.io/cyberdeck-clock/clocks/spektrikauss-clock.html**
 
 Add `?preview` to a clock's address to see it inside a 1024 x 600 screen frame.
-Päike has a time-of-day slider for trying out how it looks at other times: it is always
+Päike and Spektrikauss have a time-of-day slider for trying out how they look at other times: it is always
 there in preview mode, and in the fullscreen version it appears when you tick the small
 box in the top left corner. The slider is coloured by the time of day.
 
