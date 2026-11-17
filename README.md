@@ -8,8 +8,9 @@ Other clocks (each one is a single standalone file, made for the 7 inch 1024 x 6
 - **ASCII kell** (simple version, easy to read the code): **https://martinorav-png.github.io/cyberdeck-clock/clocks/ascii-clock.html**
 
 Add `?preview` to a clock's address to see it inside a 1024 x 600 screen frame.
-Päike also gets a time-of-day slider in preview mode. The small box in its top left
-corner shows a seconds bar, coloured by the time of day.
+Päike has a time-of-day slider for trying out how it looks at other times: it is always
+there in preview mode, and in the fullscreen version it appears when you tick the small
+box in the top left corner. The slider is coloured by the time of day.
 
 GitHub Pages deploys automatically when `index.html`, `assets/`, `clocks/`, or the Pages
 workflow changes on `main`. The workflow publishes only `index.html`, `assets/` and

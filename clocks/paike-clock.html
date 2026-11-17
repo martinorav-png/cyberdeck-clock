@@ -55,52 +55,92 @@
         height: var(--screen-h);
         border-radius: 3px;
       }
-      /* the little box in the top left corner: ticks the seconds bar on and off */
-      .bar-toggle {
+      /* the little box in the top left corner: shows and hides the time-of-day slider */
+      .slider-toggle {
         position: absolute;
         left: 8px;
         top: 6px;
-        z-index: 2;
+        z-index: 3;
         display: flex;
         opacity: 0.28; /* quiet until you point at it */
         cursor: pointer;
       }
-      .bar-toggle:hover,
-      .bar-toggle:focus-within {
+      .slider-toggle:hover,
+      .slider-toggle:focus-within {
         opacity: 1;
       }
-      .bar-toggle input {
+      .slider-toggle input {
         margin: 0;
         width: 14px;
         height: 14px;
         accent-color: #ff9a3c;
         cursor: pointer;
       }
-      body.preview .bar-toggle {
-        left: 34px;
-        top: 32px;
+      body.preview .slider-toggle {
+        display: none; /* in preview mode the slider is always shown */
       }
 
+      /* The time-of-day slider. The script sets two colours on it:
+         --tod = the colour of the current time of day, --day-gradient = the colours of the whole day. */
       .scrub {
         display: none;
+        cursor: default;
       }
-      body.preview .scrub {
+      body.show-scrub .scrub {
         display: flex;
         align-items: center;
         gap: 12px;
         position: absolute;
-        left: 26px;
-        right: 26px;
-        bottom: 36px;
+        left: 16px;
+        right: 16px;
+        bottom: 14px;
+        z-index: 3;
+        padding: 8px 12px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 8px;
         font: 14px/1 monospace;
         color: #a8a8b0;
       }
+      body.preview .scrub {
+        display: flex;
+        position: absolute;
+        left: 26px;
+        right: 26px;
+        bottom: 36px;
+        padding: 0;
+        background: none;
+        border-radius: 0;
+      }
       .scrub span {
         min-width: 3.4em;
+        color: var(--tod, #a8a8b0);
       }
-      .scrub input {
+      .scrub input[type="range"] {
         flex: 1;
-        accent-color: #ff9a3c;
+        height: 6px;
+        margin: 0;
+        border-radius: 3px;
+        background: var(--day-gradient, #444);
+        -webkit-appearance: none;
+        appearance: none;
+        cursor: pointer;
+      }
+      .scrub input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--tod, #ff9a3c);
+        border: 2px solid #000;
+        box-shadow: 0 0 0 1px var(--tod, #ff9a3c);
+      }
+      .scrub input[type="range"]::-moz-range-thumb {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--tod, #ff9a3c);
+        border: 2px solid #000;
       }
       .scrub button {
         font: inherit;
@@ -112,8 +152,8 @@
         cursor: pointer;
       }
       .scrub button.is-live {
-        color: #ff9a3c;
-        border-color: #ff9a3c;
+        color: var(--tod, #ff9a3c);
+        border-color: var(--tod, #ff9a3c);
       }
       body.preview .tag {
         display: block;
@@ -131,8 +171,8 @@
   <body>
     <div class="bezel">
       <canvas id="scene" aria-label="Päike"></canvas>
-      <label class="bar-toggle" title="Show the seconds bar">
-        <input type="checkbox" id="bar-toggle" aria-label="Show the seconds bar" />
+      <label class="slider-toggle" title="Show the time-of-day slider">
+        <input type="checkbox" id="slider-toggle" aria-label="Show the time-of-day slider" />
       </label>
       <div class="tag"></div>
       <div class="scrub">
@@ -147,8 +187,10 @@
       //
       //   hour    -> where the sun (or the moon, at night) is on its trip across the sky
       //   minute  -> the clouds drift a little further, the sky changes colour
-      //   second  -> the rays turn and the sea glitters (and, if you tick the little box in the
-      //              top left corner, a bar under the time fills up once a minute)
+      //   second  -> the rays turn and the sea glitters
+      //
+      // The little box in the top left corner shows a slider for the time of day, so you can see
+      // how the picture looks at other times. (With ?preview the slider is always there.)
       //
       // The picture is drawn as characters on a black layer. Then that layer is
       //   - blurred a few times and added back on top      (the glow)
@@ -196,25 +238,28 @@
       let previewSize = null;
       let scrubMinutes = null; // null = follow the real clock; a number = the slider has set the time
 
-      // ---------- the seconds bar ----------
-      // Tick the little box in the top left corner to show a bar that fills once a minute.
-      // The page remembers your choice, so it is still ticked next time.
-      let showSecondsBar = false;
+      // ---------- the time-of-day slider ----------
+      // Tick the little box in the top left corner to show a slider for the time of day.
+      // (With ?preview the slider is always shown.) The page remembers your choice.
+      const sliderBox = document.getElementById("slider-toggle");
+      let sliderOn = false;
       try {
-        showSecondsBar = localStorage.getItem("paike-seconds-bar") === "1";
+        sliderOn = localStorage.getItem("paike-slider") === "1";
       } catch (e) {
         // no storage available: the box simply starts unticked
       }
-      const barBox = document.getElementById("bar-toggle");
-      barBox.checked = showSecondsBar;
-      barBox.addEventListener("change", () => {
-        showSecondsBar = barBox.checked;
+      sliderBox.checked = sliderOn;
+      document.body.classList.toggle("show-scrub", sliderOn);
+      sliderBox.addEventListener("change", () => {
+        document.body.classList.toggle("show-scrub", sliderBox.checked);
         try {
-          localStorage.setItem("paike-seconds-bar", showSecondsBar ? "1" : "0");
+          localStorage.setItem("paike-slider", sliderBox.checked ? "1" : "0");
         } catch (e) {
           // fine, it just will not be remembered
         }
       });
+      setupSlider();
+
       if (params.has("preview")) {
         const m = /^(\d+)x(\d+)$/.exec(params.get("preview"));
         previewSize = m ? [Number(m[1]), Number(m[2])] : [1024, 600];
@@ -241,15 +286,32 @@
         });
         place();
 
-        // The time-of-day slider: drag it to see the picture at any time of the day.
-        // The "Live" button hands control back to the real clock.
+      }
+      // The colour of a time of day: blue at night, then violet and pink around sunrise and
+      // sunset, then orange when the sun is high (the same blue and orange as the moon and sun).
+      function dayColor(hourF, lightness) {
+        const hue = lerp(214, 392, daylight(hourF)) % 360;
+        return "hsl(" + hue.toFixed(0) + ", 90%, " + lightness + "%)";
+      }
+
+      // The slider: drag it to see the picture at any time of the day. The "Live" button hands
+      // control back to the real clock. The slider is painted in the colours of the day.
+      function setupSlider() {
+        const bar = document.querySelector(".scrub");
         const input = document.getElementById("scrub-input");
         const label = document.getElementById("scrub-label");
         const live = document.getElementById("scrub-live");
+
+        // a strip of colour for the whole day, from 00:00 to 24:00, to paint the slider with
+        const stops = [];
+        for (let h = 0; h <= 24; h += 0.5) stops.push(dayColor(h, 55) + " " + ((h / 24) * 100).toFixed(1) + "%");
+        bar.style.setProperty("--day-gradient", "linear-gradient(to right, " + stops.join(", ") + ")");
+
         function showScrub() {
           const total = scrubMinutes === null ? currentMinuteOfDay() : scrubMinutes;
           input.value = total;
           label.textContent = pad(Math.floor(total / 60)) + ":" + pad(total % 60);
+          bar.style.setProperty("--tod", dayColor(total / 60, 66)); // the colour of this time of day
           live.classList.toggle("is-live", scrubMinutes === null);
         }
         input.addEventListener("input", () => {
@@ -266,6 +328,7 @@
           if (scrubMinutes === null) showScrub();
         }, 1000);
       }
+
       const speed = Number(params.get("speed")) || 1;
       const started = Date.now();
       let offset = 0; // milliseconds to add to the real clock
@@ -417,7 +480,6 @@
           aspect: (cols * cw) / (rows * ch), // how much wider than tall the picture is
           over: new Array(cols * rows), // characters of the time/date written on top
           halo: new Uint8Array(cols * rows), // dark margin around them so they stay readable
-          overColor: new Array(cols * rows), // colour of the seconds bar (the other text is cream)
         };
         return grid;
       }
@@ -505,12 +567,11 @@
 
       // ---------- writing the time on top of the picture ----------
 
-      function writeText(g, text, row, startCol, color) {
+      function writeText(g, text, row, startCol) {
         for (let i = 0; i < text.length; i += 1) {
           const c = startCol + i;
           if (c < 0 || c >= g.cols || row < 0 || row >= g.rows) continue;
           g.over[row * g.cols + c] = text[i];
-          if (color) g.overColor[row * g.cols + c] = color;
           markHalo(g, c, row);
         }
       }
@@ -527,7 +588,6 @@
 
       function writeClock(g, t) {
         g.over.fill(undefined);
-        g.overColor.fill(undefined);
         g.halo.fill(0);
 
         // each pixel of a big digit is `pw` characters wide and `scale` rows tall,
@@ -570,21 +630,6 @@
         const date = pad(t.day) + "-" + pad(t.month + 1);
         const dateRow = topRow + height + 2;
         writeText(g, date, dateRow, Math.round((g.cols - date.length) / 2));
-
-        // the seconds as a bar of characters, like [=========>.........]  37
-        // (only when the little box in the top left corner is ticked)
-        if (showSecondsBar) {
-          const barWidth = Math.min(60, g.cols - 12);
-          const filled = Math.floor((t.second / 60) * barWidth);
-          let bar = "[";
-          for (let i = 0; i < barWidth; i += 1) bar += i < filled ? "=" : i === filled ? ">" : ".";
-          bar += "] " + pad(t.second);
-          // Colour coded to the time of day: blue at night, then violet and pink around
-          // sunrise and sunset, then orange when the sun is high (the same blue and orange
-          // as the moon and the sun in the picture).
-          const hue = lerp(214, 392, daylight(t.hourF)) % 360;
-          writeText(g, bar, dateRow + 2, Math.round((g.cols - bar.length) / 2), "hsl(" + hue.toFixed(0) + ", 90%, 68%)");
-        }
       }
 
       // ---------- glow, colour fringes, scanlines ----------
@@ -757,8 +802,8 @@
             let style;
 
             if (g.over[i] !== undefined) {
-              // part of the clock text (time, date, bar): drawn later, so it can glow less
-              overList.push(x, y, g.over[i], g.overColor[i] || pal.cream);
+              // part of the clock text (time and date): drawn later, so it can glow less
+              overList.push(x, y, g.over[i], pal.cream);
               continue;
             } else {
               shade((col * g.cw) / unit, row / g.rows, col, row, b, light, phase, cloudShift);
