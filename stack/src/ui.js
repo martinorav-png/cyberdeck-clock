@@ -36,7 +36,7 @@ export function createPanel(config, displays, actions) {
   fieldRow.append(realism, simulation);
   panel.append(
     fieldRow,
-    el("p", "note", "Realism stays on the glass. Simulation also draws the fall between the screens."),
+    el("p", "note", "Realism stays on the glass. Simulation also draws the spikes and the falling ray between the screens."),
   );
 
   const rows = new Map();

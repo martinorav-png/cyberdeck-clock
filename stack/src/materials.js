@@ -32,16 +32,9 @@ export function createMaterials() {
     });
   }
 
+  // A screen makes its own light, so it shows the canvas colours unchanged.
   function screen(texture) {
-    return new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: texture,
-      roughness: 0.9,
-      metalness: 0,
-      emissive: 0xffffff,
-      emissiveMap: texture,
-      emissiveIntensity: 1,
-    });
+    return new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
   }
 
   return { metal, hinge, glass, housing, screen };

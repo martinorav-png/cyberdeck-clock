@@ -271,6 +271,22 @@ const panel = createPanel(CONFIG, displays.displays, {
   },
 });
 
+// A small button in the corner of the view hides the sidebar, so the model gets
+// the whole window. The view resizes itself (see the ResizeObserver below).
+const panelToggle = document.createElement("button");
+panelToggle.id = "panel-toggle";
+panelToggle.type = "button";
+function showPanel(on) {
+  document.body.classList.toggle("panel-hidden", !on);
+  panelToggle.textContent = on ? "Hide panel" : "Show panel";
+  panelToggle.setAttribute("aria-expanded", String(on));
+}
+panelToggle.addEventListener("click", () => {
+  showPanel(document.body.classList.contains("panel-hidden"));
+});
+mount.append(panelToggle);
+showPanel(true);
+
 applyVisibility();
 panel.refresh();
 resize();

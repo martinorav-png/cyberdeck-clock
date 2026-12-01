@@ -14,9 +14,8 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function makeScreenTexture(widthMm, depthMm) {
-  const w = 924;
-  const h = Math.max(2, Math.round((w * depthMm) / widthMm));
+// The canvas has the same pixel size as the real panel.
+function makeScreenTexture({ width: w, height: h }) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -30,7 +29,7 @@ function makeScreenTexture(widthMm, depthMm) {
 }
 
 function createDisplay(config, materials, level, index, y, anchorFor) {
-  const { width, depth, thickness, bezel, lip } = config.screen;
+  const { width, depth, thickness, bezel, pixels, lip } = config.screen;
   const halfW = width / 2;
   const activeW = width - bezel * 2;
   const activeD = depth - bezel * 2;
@@ -64,7 +63,7 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
   lipMesh.position.set(0, -thickness / 2 + lip.thickness / 2, -depth / 2 - lip.depth / 2 + 2);
   housingGroup.add(lipMesh);
 
-  const screen = makeScreenTexture(activeW, activeD);
+  const screen = makeScreenTexture(pixels);
   const texture = screen.texture;
   const surface = new THREE.Mesh(new THREE.PlaneGeometry(activeW, activeD), materials.screen(texture));
   surface.name = "ScreenSurface";
@@ -88,8 +87,13 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
   edges.raycast = () => {};
   housing.add(edges);
 
+  // The hinge is kept as small as it can be, so each screen sits right at the
+  // side rails: a short pin, a small ring round it, and a little bracket that
+  // grips the rail. Millimetres out from the screen's side edge:
+  //   pin -2..+6 (its inner end sits in the bezel), ring at +3, bracket +3..+9,
+  //   then a short stub from +9 into the rail.
   const pinGeo = new THREE.CylinderGeometry(pinRadius, pinRadius, config.frame.pinLength, 16);
-  const pinCenter = halfW + 3;
+  const pinCenter = halfW + 2;
   for (const side of [-1, 1]) {
     const pin = new THREE.Mesh(pinGeo, materials.hinge);
     pin.rotation.z = Math.PI / 2;
@@ -99,11 +103,11 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
     housingGroup.add(pin);
   }
 
-  const bearingGeo = new THREE.TorusGeometry(3.4, 1.15, 10, 18);
-  const lugGeo = new THREE.BoxGeometry(16, 8, 6);
-  const bearingX = halfW + 5;
-  const lugX = halfW + 14;
-  const armStartX = halfW + 22;
+  const bearingGeo = new THREE.TorusGeometry(2.4, 0.8, 10, 18);
+  const lugGeo = new THREE.BoxGeometry(6, 6, 5);
+  const bearingX = halfW + 3;
+  const lugX = halfW + 6;
+  const armStartX = halfW + 9;
 
   for (const side of [-1, 1]) {
     const bearing = new THREE.Mesh(bearingGeo, materials.hinge);
@@ -147,7 +151,7 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
       apply();
     },
     reset() {
-      api.pitch = 0;
+      api.pitch = config.pivot.pitch.rest;
       api.roll = 0;
       apply();
     },
@@ -172,6 +176,8 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
     placeRod(leftArm, [left.x, left.y, left.z], anchorLocal(anchorFor, "left", y), linkRadius);
     placeRod(rightArm, [right.x, right.y, right.z], anchorLocal(anchorFor, "right", y), linkRadius);
   }
+
+  api.reset(); // start in the rest position
 
   const pickables = [housing, surface, glass, lipMesh];
   for (const mesh of pickables) mesh.userData.displayIndex = index;

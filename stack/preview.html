@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stack preview</title>
+    <style>
+      /* A flat preview of the three screens, for class. Open preview.html?screen=top
+         (or middle, bottom) to fill a whole real panel with one screen. */
+      html,
+      body {
+        margin: 0;
+        background: #0f0b09;
+        color: #ece3cc;
+        font-family: "Segoe UI", sans-serif;
+        font-size: 14px;
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 720px) minmax(220px, 320px);
+        gap: 16px 32px;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      /* One row per screen: the picture, then what it means. */
+      .screen {
+        display: contents;
+      }
+
+      .screen canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1024 / 600;
+      }
+
+      .legend h2 {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .legend .place {
+        margin: 0 0 10px;
+        color: #a89c86;
+      }
+
+      .legend ul {
+        margin: 0;
+        padding-left: 18px;
+        line-height: 1.5;
+      }
+
+      .controls {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .controls button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 1px solid #5a5044;
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+
+      .controls button.on {
+        background: #ece3cc;
+        color: #0f0b09;
+      }
+
+      #clock {
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+        color: #a89c86;
+      }
+
+      @media (max-width: 700px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      /* Panel mode: one screen fills the whole display, nothing else. */
+      body.panel {
+        background: #000;
+        overflow: hidden;
+      }
+
+      body.panel main {
+        display: block;
+        padding: 0;
+      }
+
+      body.panel canvas {
+        width: 100vw;
+        height: 100vh;
+        object-fit: contain;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main id="page"></main>
+    <script type="module" src="./src/preview.js"></script>
+  </body>
+</html>
