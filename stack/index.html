@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Three-tier stack</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #e4e4e1;
+        color: #1d1d1b;
+        font-family: "Segoe UI", sans-serif;
+        font-size: 13px;
+      }
+
+      body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        grid-template-rows: 100%;
+        overflow: hidden;
+      }
+
+      #view {
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        position: relative;
+      }
+
+      #view canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+
+      #view canvas.is-dragging {
+        cursor: grabbing;
+      }
+
+      #panel {
+        box-sizing: border-box;
+        height: 100%;
+        overflow: auto;
+        padding: 18px 16px 28px;
+        background: #f3f3f1;
+        border-left: 1px solid #d2d2cc;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .sub,
+      .note {
+        margin: 0;
+        color: #6b6b66;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .note {
+        margin-top: 8px;
+      }
+
+      .section {
+        margin: 18px 0 8px;
+        color: #6b6b66;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .block {
+        margin-top: 8px;
+        padding: 10px 0 12px;
+        border-top: 1px solid #e2e2dc;
+        cursor: pointer;
+      }
+
+      .block.is-selected {
+        background: #e5edf2;
+        margin-left: -16px;
+        margin-right: -16px;
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .block-head,
+      .slider-top,
+      .camera-row,
+      .reset-row,
+      .toggle {
+        display: flex;
+        align-items: center;
+      }
+
+      .block-head {
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .block-name {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+
+      .idx {
+        font-variant-numeric: tabular-nums;
+        color: #6b6b66;
+      }
+
+      .text-btn,
+      #panel button {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid #c6c6c0;
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+
+      #panel button:hover,
+      .text-btn:hover {
+        background: #eaeae6;
+      }
+
+      #panel button[aria-pressed="true"] {
+        background: #2a2a28;
+        border-color: #2a2a28;
+        color: #f4f4f1;
+      }
+
+      .slider {
+        display: block;
+        margin-top: 8px;
+      }
+
+      .slider-top {
+        justify-content: space-between;
+        margin-bottom: 4px;
+      }
+
+      .deg {
+        font-variant-numeric: tabular-nums;
+        color: #3c3c39;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        margin: 0;
+        accent-color: #2a2a28;
+      }
+
+      .toggle {
+        gap: 8px;
+        padding: 3px 0;
+        cursor: pointer;
+      }
+
+      .camera-row,
+      .reset-row {
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .camera-row button,
+      .reset-row button {
+        flex: 1;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="view"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

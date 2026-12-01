@@ -1,0 +1,283 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CONFIG } from "./config.js";
+import { createMaterials } from "./materials.js";
+import { createFrame } from "./frame.js";
+import { createDisplays } from "./display.js";
+import { createLighting, createEnvironment, createStage } from "./lighting.js";
+import { createPanel } from "./ui.js";
+import { createRadiation } from "./radiation.js";
+
+const HOME = {
+  position: [-760, 620, 980],
+  target: [0, 210, 0],
+};
+
+const mount = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0xe4e4e1, 1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+mount.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+createEnvironment(scene, renderer);
+createLighting(scene);
+const stage = createStage(scene, CONFIG);
+
+const materials = createMaterials();
+const frame = createFrame(CONFIG, materials);
+const displays = createDisplays(CONFIG, materials, frame.anchorFor);
+scene.add(frame.group, displays.group);
+const radiation = createRadiation(scene, displays.displays);
+
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+for (const display of displays.displays) {
+  display.texture.anisotropy = maxAniso;
+}
+
+const aspect = () => mount.clientWidth / Math.max(mount.clientHeight, 1);
+const cameraP = new THREE.PerspectiveCamera(34, aspect(), 20, 8000);
+const cameraO = new THREE.OrthographicCamera(-1, 1, 1, -1, 20, 8000);
+let activeCamera = cameraP;
+
+cameraP.position.set(HOME.position[0], HOME.position[1], HOME.position[2]);
+
+const controls = new OrbitControls(activeCamera, renderer.domElement);
+controls.target.set(HOME.target[0], HOME.target[1], HOME.target[2]);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.screenSpacePanning = true;
+controls.minDistance = 160;
+controls.maxDistance = 2400;
+controls.maxPolarAngle = Math.PI;
+controls.mouseButtons = {
+  LEFT: THREE.MOUSE.ROTATE,
+  MIDDLE: THREE.MOUSE.DOLLY,
+  RIGHT: THREE.MOUSE.PAN,
+};
+controls.update();
+
+const state = {
+  frame: true,
+  braces: true,
+  screens: true,
+  grid: true,
+  projection: "perspective",
+  field: "simulation",
+  selected: null,
+};
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let drag = null;
+
+function applyVisibility() {
+  frame.verticals.visible = state.frame;
+  frame.horizontals.visible = state.frame;
+  frame.bracing.visible = state.frame && state.braces;
+  displays.group.visible = state.screens;
+  stage.grid.visible = state.grid;
+}
+
+function select(index) {
+  state.selected = index;
+  displays.displays.forEach((display) => display.setSelected(display.index === index));
+  panel.setSelected(index);
+}
+
+function setProjection(mode) {
+  if (mode === state.projection) return;
+  if (mode === "ortho") {
+    fitOrthoFromPerspective();
+    activeCamera = cameraO;
+  } else {
+    fitPerspectiveFromOrtho();
+    activeCamera = cameraP;
+  }
+  state.projection = mode;
+  controls.object = activeCamera;
+  panel.setProjection(mode);
+  controls.update();
+}
+
+function fitOrthoFromPerspective() {
+  cameraO.position.copy(cameraP.position);
+  cameraO.quaternion.copy(cameraP.quaternion);
+  const dist = Math.max(cameraP.position.distanceTo(controls.target), 1);
+  const height = 2 * Math.tan(THREE.MathUtils.degToRad(cameraP.fov) / 2) * dist;
+  const width = height * aspect();
+  cameraO.left = -width / 2;
+  cameraO.right = width / 2;
+  cameraO.top = height / 2;
+  cameraO.bottom = -height / 2;
+  cameraO.zoom = 1;
+  cameraO.updateProjectionMatrix();
+  cameraO.lookAt(controls.target);
+}
+
+function fitPerspectiveFromOrtho() {
+  const visibleHeight = (cameraO.top - cameraO.bottom) / cameraO.zoom;
+  const halfFov = THREE.MathUtils.degToRad(cameraP.fov) / 2;
+  const dist = visibleHeight / (2 * Math.tan(halfFov));
+  const dir = cameraO.position.clone().sub(controls.target);
+  if (dir.lengthSq() < 1) dir.set(0, 0, 1);
+  dir.normalize().multiplyScalar(dist);
+  cameraP.position.copy(controls.target).add(dir);
+  cameraP.lookAt(controls.target);
+  cameraP.updateProjectionMatrix();
+}
+
+function resetCamera() {
+  if (state.projection !== "perspective") setProjection("perspective");
+  cameraP.position.set(HOME.position[0], HOME.position[1], HOME.position[2]);
+  controls.target.set(HOME.target[0], HOME.target[1], HOME.target[2]);
+  controls.update();
+}
+
+function resize() {
+  const width = mount.clientWidth;
+  const height = mount.clientHeight;
+  renderer.setSize(width, height, false);
+  cameraP.aspect = aspect();
+  cameraP.updateProjectionMatrix();
+  if (activeCamera === cameraO) {
+    const frustumHeight = cameraO.top - cameraO.bottom;
+    const frustumWidth = frustumHeight * aspect();
+    cameraO.left = -frustumWidth / 2;
+    cameraO.right = frustumWidth / 2;
+    cameraO.updateProjectionMatrix();
+  }
+}
+
+function ndc(event) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function pick(event) {
+  if (!displays.group.visible) return null;
+  ndc(event);
+  raycaster.setFromCamera(pointer, activeCamera);
+  const hits = raycaster.intersectObjects(displays.pickables, false);
+  if (!hits.length) return null;
+  return hits[0].object.userData.displayIndex;
+}
+
+function onPointerDown(event) {
+  if (event.button !== 0) return;
+  const index = pick(event);
+  if (index == null) return;
+  event.stopImmediatePropagation();
+  event.preventDefault();
+  const display = displays.displays[index];
+  drag = {
+    pointerId: event.pointerId,
+    index,
+    x: event.clientX,
+    y: event.clientY,
+    pitch: display.pitch,
+    roll: display.roll,
+  };
+  renderer.domElement.setPointerCapture(event.pointerId);
+  renderer.domElement.classList.add("is-dragging");
+  select(index);
+}
+
+function onPointerMove(event) {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const display = displays.displays[drag.index];
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  display.setPitch(drag.pitch + dy * 0.12);
+  display.setRoll(drag.roll + dx * 0.045);
+  panel.refresh();
+}
+
+function onPointerUp(event) {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  drag = null;
+  renderer.domElement.classList.remove("is-dragging");
+}
+
+renderer.domElement.addEventListener("pointerdown", onPointerDown, { capture: true });
+renderer.domElement.addEventListener("pointermove", onPointerMove);
+renderer.domElement.addEventListener("pointerup", onPointerUp);
+renderer.domElement.addEventListener("pointercancel", onPointerUp);
+renderer.domElement.addEventListener("contextmenu", (event) => event.preventDefault());
+
+const clock = new THREE.Clock();
+
+const panel = createPanel(CONFIG, displays.displays, {
+  setPitch(index, value) {
+    displays.displays[index].setPitch(value);
+    select(index);
+    panel.refresh();
+  },
+  setRoll(index, value) {
+    displays.displays[index].setRoll(value);
+    select(index);
+    panel.refresh();
+  },
+  resetDisplay(index) {
+    displays.displays[index].reset();
+    select(index);
+    panel.refresh();
+  },
+  select,
+  setFrame(on) {
+    state.frame = on;
+    applyVisibility();
+  },
+  setBraces(on) {
+    state.braces = on;
+    applyVisibility();
+  },
+  setScreens(on) {
+    state.screens = on;
+    applyVisibility();
+  },
+  setGrid(on) {
+    state.grid = on;
+    applyVisibility();
+  },
+  setField(mode) {
+    state.field = mode === "realism" ? "realism" : "simulation";
+    radiation.setMode(state.field);
+    panel.setField(state.field);
+  },
+  setProjection,
+  resetCamera,
+  resetAll() {
+    for (const display of displays.displays) display.reset();
+    state.frame = true;
+    state.braces = true;
+    state.screens = true;
+    state.grid = true;
+    state.field = "simulation";
+    radiation.setMode("simulation");
+    applyVisibility();
+    panel.setToggles(state);
+    panel.setField("simulation");
+    setProjection("perspective");
+    resetCamera();
+    select(null);
+    panel.refresh();
+  },
+});
+
+applyVisibility();
+panel.refresh();
+resize();
+new ResizeObserver(resize).observe(mount);
+
+renderer.setAnimationLoop(() => {
+  radiation.update(Math.min(clock.getDelta(), 0.05));
+  controls.update();
+  renderer.render(scene, activeCamera);
+});
