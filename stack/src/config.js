@@ -14,14 +14,13 @@ export const CONFIG = {
     baseY: 68,
     spacing: 152,
     levels: [
-      { id: "bottom", title: "Display 03", place: "Bottom" },
-      { id: "middle", title: "Display 02", place: "Middle" },
-      { id: "top", title: "Display 01", place: "Top" },
+      { id: "bottom", title: "Display 3", place: "Bottom" },
+      { id: "middle", title: "Display 2", place: "Middle" },
+      { id: "top", title: "Display 1", place: "Top" },
     ],
   },
   pivot: {
     pitch: { min: -15, max: 15, rest: 15 }, // rest: how each screen starts and resets
-    roll: { min: -5, max: 5 },
   },
   frame: {
     mainDiameter: 10,

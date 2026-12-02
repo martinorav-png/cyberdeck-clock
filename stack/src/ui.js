@@ -29,14 +29,14 @@ export function createPanel(config, displays, actions) {
   const simulation = el("button", null, "Simulation");
   realism.type = "button";
   simulation.type = "button";
-  realism.setAttribute("aria-pressed", "false");
-  simulation.setAttribute("aria-pressed", "true");
+  realism.setAttribute("aria-pressed", "true");
+  simulation.setAttribute("aria-pressed", "false");
   realism.addEventListener("click", () => actions.setField("realism"));
   simulation.addEventListener("click", () => actions.setField("simulation"));
   fieldRow.append(realism, simulation);
   panel.append(
     fieldRow,
-    el("p", "note", "Realism stays on the glass. Simulation also draws the spikes and the falling ray between the screens."),
+    el("p", "note", "Realism shows only the screens. Simulation adds the spikes and rays in between."),
   );
 
   const rows = new Map();
@@ -60,17 +60,13 @@ export function createPanel(config, displays, actions) {
     const tilt = sliderField("Tilt", config.pivot.pitch, (value) => {
       actions.setPitch(display.index, value);
     });
-    const roll = sliderField("Side", config.pivot.roll, (value) => {
-      actions.setRoll(display.index, value);
-    });
-
-    block.append(head, tilt.wrap, roll.wrap);
+    block.append(head, tilt.wrap);
     block.addEventListener("click", () => actions.select(display.index));
     panel.append(block);
-    rows.set(display.index, { block, tilt, roll });
+    rows.set(display.index, { block, tilt });
   }
 
-  const tiltNote = el("p", "note", "Tilt + lowers the front edge. Side is the small roll, ±5°.");
+  const tiltNote = el("p", "note", "Tilt + lowers the front edge.");
   panel.append(tiltNote);
 
   panel.append(el("p", "section", "Structure"));
@@ -101,21 +97,14 @@ export function createPanel(config, displays, actions) {
   resetAll.addEventListener("click", actions.resetAll);
   resetRow.append(resetView, resetAll);
 
-  const hint = el(
-    "p",
-    "note",
-    "Drag a screen to tilt it. Drag empty space to orbit, right-drag to pan, scroll to zoom.",
-  );
-  panel.append(cameraRow, resetRow, hint);
+  panel.append(cameraRow, resetRow);
   document.body.append(panel);
 
   function refresh() {
     for (const display of displays) {
       const row = rows.get(display.index);
       row.tilt.input.value = String(display.pitch);
-      row.roll.input.value = String(display.roll);
       row.tilt.readout.textContent = formatDeg(display.pitch);
-      row.roll.readout.textContent = formatDeg(display.roll);
     }
   }
 

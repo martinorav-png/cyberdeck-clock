@@ -68,7 +68,7 @@ const state = {
   screens: true,
   grid: true,
   projection: "perspective",
-  field: "simulation",
+  field: "realism", // the site opens on what the real screens show
   selected: null,
 };
 
@@ -182,7 +182,6 @@ function onPointerDown(event) {
     x: event.clientX,
     y: event.clientY,
     pitch: display.pitch,
-    roll: display.roll,
   };
   renderer.domElement.setPointerCapture(event.pointerId);
   renderer.domElement.classList.add("is-dragging");
@@ -192,10 +191,8 @@ function onPointerDown(event) {
 function onPointerMove(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
   const display = displays.displays[drag.index];
-  const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
   display.setPitch(drag.pitch + dy * 0.12);
-  display.setRoll(drag.roll + dx * 0.045);
   panel.refresh();
 }
 
@@ -216,11 +213,6 @@ const clock = new THREE.Clock();
 const panel = createPanel(CONFIG, displays.displays, {
   setPitch(index, value) {
     displays.displays[index].setPitch(value);
-    select(index);
-    panel.refresh();
-  },
-  setRoll(index, value) {
-    displays.displays[index].setRoll(value);
     select(index);
     panel.refresh();
   },
@@ -259,11 +251,11 @@ const panel = createPanel(CONFIG, displays.displays, {
     state.braces = true;
     state.screens = true;
     state.grid = true;
-    state.field = "simulation";
-    radiation.setMode("simulation");
+    state.field = "realism";
+    radiation.setMode("realism");
     applyVisibility();
     panel.setToggles(state);
-    panel.setField("simulation");
+    panel.setField("realism");
     setProjection("perspective");
     resetCamera();
     select(null);
@@ -288,6 +280,8 @@ mount.append(panelToggle);
 showPanel(true);
 
 applyVisibility();
+radiation.setMode(state.field);
+panel.setField(state.field);
 panel.refresh();
 resize();
 new ResizeObserver(resize).observe(mount);

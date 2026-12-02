@@ -1,8 +1,6 @@
 import * as THREE from "three";
 import { stackLevels } from "./config.js";
-import { createRod, placeRod } from "./rods.js";
-
-const AXIS_Z = new THREE.Vector3(0, 0, 1);
+import { createRod } from "./rods.js";
 
 function namedGroup(name) {
   const group = new THREE.Group();
@@ -135,7 +133,6 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
     title: level.title,
     place: level.place,
     pitch: 0,
-    roll: 0,
     texture,
     canvas: screen.canvas,
     ctx: screen.ctx,
@@ -146,13 +143,8 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
       api.pitch = clamp(degrees, config.pivot.pitch.min, config.pivot.pitch.max);
       apply();
     },
-    setRoll(degrees) {
-      api.roll = clamp(degrees, config.pivot.roll.min, config.pivot.roll.max);
-      apply();
-    },
     reset() {
       api.pitch = config.pivot.pitch.rest;
-      api.roll = 0;
       apply();
     },
     setSelected(on) {
@@ -160,21 +152,10 @@ function createDisplay(config, materials, level, index, y, anchorFor) {
     },
   };
 
+  // The screen only tips forward and back, round the line through its two pins.
+  // The pins, brackets and stubs never move.
   function apply() {
-    pivot.rotation.z = THREE.MathUtils.degToRad(api.roll);
     pitch.rotation.x = THREE.MathUtils.degToRad(api.pitch);
-    updateArms();
-  }
-
-  function rolled(x) {
-    return new THREE.Vector3(x, 0, 0).applyAxisAngle(AXIS_Z, pivot.rotation.z);
-  }
-
-  function updateArms() {
-    const left = rolled(-armStartX);
-    const right = rolled(armStartX);
-    placeRod(leftArm, [left.x, left.y, left.z], anchorLocal(anchorFor, "left", y), linkRadius);
-    placeRod(rightArm, [right.x, right.y, right.z], anchorLocal(anchorFor, "right", y), linkRadius);
   }
 
   api.reset(); // start in the rest position
