@@ -29,6 +29,15 @@ jobs:
       - name: Check out the clock
         uses: actions/checkout@v6
 
+      # The three-screen stack lives on its own branch. It is published under
+      # /stack/. After a push to struktuur, run this workflow again by hand.
+      - name: Check out the three-screen stack
+        uses: actions/checkout@v6
+        with:
+          ref: struktuur
+          path: struktuur
+          sparse-checkout: stack
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
@@ -38,6 +47,7 @@ jobs:
           cp index.html _site/
           cp -R assets _site/assets
           cp -R clocks _site/clocks
+          cp -R struktuur/stack _site/stack
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
