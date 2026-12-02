@@ -6,8 +6,7 @@
 // off it and leaves a shadow and broken interference behind it.
 //
 // Two layers:
-//   lines   thin black hairlines along every wavefront (where the wave crosses
-//           zero), and thin white rings round the spikes, like foam lines round a
+//   lines   thin white rings round the spikes, like foam lines round a
 //           rock: they merge round spikes standing close together and swell in
 //           and out as each wave passes. These are exact.
 //   colour  the wave's strength in colour. This layer is deliberately wrong
@@ -330,7 +329,6 @@ export function createSpectrum(width, height) {
       const push = Math.max(-1, Math.min(1, (shown[k] * gain[k]) / peak));
       swell[k] = dist[k] - SWELL * push;
     }
-    drawWavefronts(ctx, cols, allSquares, shown, water, gain, peak);
     drawOutlines(ctx, cols, nearSquares, swell);
     drawRocks(ctx, holes, `rgb(${palette[0]}, ${palette[1]}, ${palette[2]})`);
     return true;
@@ -366,21 +364,6 @@ function contour(ctx, cols, squares, f, level, skip) {
       ctx.lineTo(points[k + 2], points[k + 3]);
     }
   }
-}
-
-// Hairlines where the wave crosses zero: the exact wavefronts, bending round the
-// rocks.
-function drawWavefronts(ctx, cols, squares, u, water, gain, peak) {
-  const quiet = peak * 0.04;
-  ctx.save();
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
-  ctx.lineWidth = 0.75;
-  ctx.beginPath();
-  contour(ctx, cols, squares, u, 0, (a, b, c, d) =>
-    !water[a] || !water[b] || !water[c] || !water[d] ||
-    Math.max(Math.abs(u[a]) * gain[a], Math.abs(u[c]) * gain[c]) < quiet);
-  ctx.stroke();
-  ctx.restore();
 }
 
 // The rings round the spikes, nearest first, fading outwards. Where two spikes

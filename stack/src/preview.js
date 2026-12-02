@@ -28,7 +28,6 @@ const LEGEND = [
     place: "The air in between: one slow wave, running round the spikes like sea round rocks.",
     items: [
       "The wave rises from the bottom left and bends, reflects and breaks round every spike",
-      "Thin black lines: the exact wavefronts",
       "White rings round the spikes, like foam round rocks: they join round close spikes and swell as each wave passes",
       "Colours build up through every ten minutes: two dim blue steps at :x0, more steps, colour and light each minute, a washy oil-spill rainbow at :x9",
       "Every ten minutes the colours bleed further apart; they reset at the hour",
@@ -85,6 +84,7 @@ function el(tag, className, text) {
 const page = document.getElementById("page");
 
 if (only >= 0) {
+  document.title = `${["Bottom · earth", "Middle · field", "Top · pulsar map"][only]} — Stack preview`;
   document.body.classList.add("panel");
   page.append(built.displays[only].canvas);
 } else {
@@ -107,7 +107,11 @@ if (only >= 0) {
     legend.append(el("h2", "", LEGEND[row].title), el("p", "place", LEGEND[row].place));
     const list = el("ul");
     LEGEND[row].items.forEach((item) => list.append(el("li", "", item)));
-    legend.append(list);
+    const fullScreen = el("a", "full-screen-link", "Open full-screen preview ↗");
+    fullScreen.href = `?screen=${["bottom", "middle", "top"][index]}`;
+    fullScreen.target = "_blank";
+    fullScreen.rel = "noopener";
+    legend.append(list, fullScreen);
     const screen = el("section", "screen");
     screen.append(built.displays[index].canvas, legend);
     page.append(screen);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 export function createLighting(scene) {
@@ -25,14 +26,58 @@ export function createLighting(scene) {
   fill.position.set(-480, 320, -260);
   scene.add(fill);
 
-  return { hemi, key, fill };
+  const rim = new THREE.DirectionalLight(0xe6efff, 1.8);
+  rim.position.set(260, 600, -500);
+  rim.target.position.set(0, 220, 0);
+  rim.visible = false;
+  scene.add(rim, rim.target);
+
+  function setStudio(on) {
+    hemi.intensity = on ? 0.18 : 0.72;
+    key.intensity = on ? 3.2 : 2.5;
+    key.position.set(...(on ? [-420, 780, 500] : [420, 980, 520]));
+    fill.intensity = on ? 0.8 : 0.55;
+    fill.position.set(...(on ? [500, 400, 200] : [-480, 320, -260]));
+    rim.visible = on;
+  }
+
+  return { setStudio };
 }
 
 export function createEnvironment(scene, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const room = new RoomEnvironment();
+  const original = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  scene.environment = original.texture;
   scene.environmentIntensity = 0.45;
-  pmrem.dispose();
+  let studioPromise;
+
+  function loadStudio() {
+    if (!studioPromise) {
+      studioPromise = new RGBELoader().loadAsync(
+        new URL("../assets/studio_small_09_1k.hdr", import.meta.url).href,
+      ).then((hdr) => {
+        const target = pmrem.fromEquirectangular(hdr);
+        hdr.dispose();
+        return target;
+      }).catch((error) => {
+        studioPromise = null;
+        throw error;
+      });
+    }
+    return studioPromise;
+  }
+
+  async function prepare(mode) {
+    const target = mode === "studio" ? await loadStudio() : original;
+    return () => {
+      scene.environment = target.texture;
+      scene.environmentIntensity = mode === "studio" ? 0.65 : 0.45;
+      scene.environmentRotation.y = mode === "studio" ? Math.PI / 4 : 0;
+    };
+  }
+  return { prepare };
 }
 
 export function createStage(scene, config) {

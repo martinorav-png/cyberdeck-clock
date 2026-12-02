@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stack director</title>
+    <style>
+      /* A shot editor for demo videos of the stack. The picture is rendered at the
+         video's real size and scaled to fit, so what you see is what records. */
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #1b1c1e;
+        color: #1d1d1b;
+        font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+        font-size: 13px;
+      }
+
+      body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-rows: 100%;
+        overflow: hidden;
+      }
+
+      #main {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      #stage {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      #stage canvas {
+        display: block;
+        touch-action: none;
+        cursor: grab;
+        box-shadow: 0 0 0 1px #333;
+      }
+
+      #stage canvas:active {
+        cursor: grabbing;
+      }
+
+      #rec-badge {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        display: none;
+        padding: 4px 10px;
+        color: #fff;
+        background: #c0271b;
+      }
+
+      body.recording #rec-badge {
+        display: block;
+      }
+
+      /* Clean playback: the picture fills the window, nothing else shows. */
+      body.clean {
+        grid-template-columns: minmax(0, 1fr);
+        background: #000;
+        cursor: none;
+      }
+
+      body.clean #panel,
+      body.clean #timeline {
+        display: none;
+      }
+
+      body.clean #stage canvas {
+        box-shadow: none;
+      }
+
+      #timeline {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 14px;
+        background: #f3f3f1;
+        border-top: 1px solid #d2d2cc;
+      }
+
+      #track {
+        position: relative;
+        height: 34px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      #segments {
+        position: absolute;
+        inset: 0 0 12px;
+        display: flex;
+      }
+
+      .segment {
+        box-sizing: border-box;
+        min-width: 0;
+        overflow: hidden;
+        padding: 3px 6px;
+        font-size: 11px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        background: #dcdcd6;
+        border-right: 2px solid #f3f3f1;
+      }
+
+      .segment.is-current {
+        background: #2a2a28;
+        color: #f4f4f1;
+      }
+
+      .handles {
+        position: absolute;
+        inset: 0 0 12px;
+        pointer-events: none;
+      }
+
+      /* A keyframe boundary on the bar: drag it to change the shot lengths. */
+      .handle {
+        position: absolute;
+        top: -4px;
+        bottom: -2px;
+        width: 12px;
+        margin-left: -6px;
+        cursor: col-resize;
+        pointer-events: auto;
+        z-index: 1;
+      }
+
+      .handle::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        left: 5px;
+        width: 2px;
+        background: #6b6b66;
+        opacity: 0;
+        transition: opacity 120ms;
+      }
+
+      .handle:hover::after,
+      .handle.is-end::after {
+        opacity: 1;
+      }
+
+      .handle.is-end::after {
+        background: #2a2a28;
+      }
+
+      #ruler {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 10px;
+        color: #8a8a84;
+        font-size: 9px;
+      }
+
+      #playhead {
+        position: absolute;
+        top: -3px;
+        bottom: -1px;
+        width: 2px;
+        margin-left: -1px;
+        background: #c0271b;
+        pointer-events: none;
+      }
+
+      #readout {
+        min-width: 11ch;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+
+      #panel {
+        box-sizing: border-box;
+        height: 100%;
+        overflow: auto;
+        padding: 18px 16px 28px;
+        background: #f3f3f1;
+        border-left: 1px solid #d2d2cc;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .note {
+        margin: 8px 0 0;
+        color: #6b6b66;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .section {
+        margin: 20px 0 8px;
+        color: #6b6b66;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      button,
+      select,
+      input[type="number"],
+      input[type="text"],
+      input[type="datetime-local"] {
+        box-sizing: border-box;
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid #c6c6c0;
+        padding: 4px 8px;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #eaeae6;
+      }
+
+      button[aria-pressed="true"],
+      button.primary {
+        background: #2a2a28;
+        border-color: #2a2a28;
+        color: #f4f4f1;
+      }
+
+      button.rec {
+        background: #c0271b;
+        border-color: #c0271b;
+        color: #fff;
+      }
+
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+      }
+
+      .row > * {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .field {
+        display: grid;
+        grid-template-columns: 9ch minmax(0, 1fr);
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+      }
+
+      .field > span {
+        color: #3c3c39;
+      }
+
+      .check {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 6px;
+        cursor: pointer;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        margin: 0;
+        accent-color: #2a2a28;
+      }
+
+      .shot {
+        margin-top: 10px;
+        padding: 10px;
+        border: 1px solid #d6d6d0;
+        background: #f8f8f6;
+      }
+
+      .shot.is-current {
+        border-color: #2a2a28;
+      }
+
+      .shot-head {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .shot-head input[type="text"] {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+      }
+
+      .shot-head button {
+        padding: 2px 6px;
+      }
+
+      .pose {
+        display: grid;
+        grid-template-columns: 5ch 1fr 1fr;
+        gap: 6px;
+        align-items: center;
+        margin-top: 6px;
+      }
+
+      .pose > span {
+        color: #6b6b66;
+      }
+
+      .pose button {
+        padding: 3px 4px;
+        font-size: 12px;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="main">
+      <div id="stage"><div id="rec-badge">● REC</div></div>
+      <div id="timeline">
+        <button id="play" type="button" class="primary">Play</button>
+        <button id="to-start" type="button" title="Back to the start">⏮</button>
+        <div id="track">
+          <div id="segments"></div>
+          <div id="ruler"></div>
+          <div id="playhead"></div>
+        </div>
+        <span id="readout">0.0 / 0.0 s</span>
+        <button id="record" type="button" class="rec">Record</button>
+      </div>
+    </div>
+    <aside id="panel"></aside>
+    <script type="module" src="./src/director.js"></script>
+  </body>
+</html>

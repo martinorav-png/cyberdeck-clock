@@ -50,6 +50,7 @@ export function createPanel(config, displays, actions) {
   const timeNote = el("p", "note", "Using live local time.");
   function resetTime() {
     timeInput.value = "";
+    actions.setTimelapse(false);
     actions.setTime("");
     timeNote.textContent = "Using live local time.";
   }
@@ -64,6 +65,93 @@ export function createPanel(config, displays, actions) {
   const timeRow = el("div", "camera-row");
   timeRow.append(timeLabel, liveTime);
   panel.append(timeRow, timeNote);
+
+  // Timelapse: runs the shown time on faster from wherever it stands.
+  panel.append(el("p", "section", "Timelapse"));
+  const lapseToggle = toggle("Run timelapse", false, (on) => actions.setTimelapse(on));
+  const clockReadout = el("p", "clock-readout", "");
+  clockReadout.setAttribute("aria-live", "off");
+
+  // The speed slider is logarithmic: 1 shown second per second up to a week.
+  const MAX_RATE = 604800;
+  const speedWrap = el("label", "slider");
+  const speedTop = el("span", "slider-top");
+  const speedReadout = el("span", "deg", "");
+  speedTop.append(el("span", null, "Speed"), speedReadout);
+  const speedInput = document.createElement("input");
+  speedInput.type = "range";
+  speedInput.min = "0";
+  speedInput.max = String(Math.log10(MAX_RATE));
+  speedInput.step = "0.01";
+  speedInput.addEventListener("input", () => {
+    actions.setTimelapseRate(Math.round(10 ** Number(speedInput.value)));
+  });
+  speedWrap.append(speedTop, speedInput);
+
+  const presetRow = el("div", "camera-row preset-row");
+  const presets = new Map();
+  for (const [label, rate] of [["1 min", 60], ["10 min", 600], ["1 h", 3600], ["1 day", 86400]]) {
+    const button = el("button", null, label);
+    button.type = "button";
+    button.title = `${label} per second`;
+    button.addEventListener("click", () => actions.setTimelapseRate(rate));
+    presets.set(rate, button);
+    presetRow.append(button);
+  }
+
+  const lapseRow = el("div", "camera-row");
+  const pauseButton = el("button", null, "Pause");
+  const restartButton = el("button", null, "Restart");
+  pauseButton.type = restartButton.type = "button";
+  pauseButton.addEventListener("click", () => {
+    actions.setTimelapsePaused(pauseButton.getAttribute("aria-pressed") !== "true");
+  });
+  restartButton.addEventListener("click", actions.restartTimelapse);
+  lapseRow.append(pauseButton, restartButton);
+
+  panel.append(
+    lapseToggle.label,
+    clockReadout,
+    speedWrap,
+    presetRow,
+    lapseRow,
+    el("p", "note", "Runs on from the time showing. Set a debug time to jump; Restart goes back to where it began; Live time stops it."),
+  );
+
+  function setTimelapse({ lapse, rate, paused }) {
+    lapseToggle.input.checked = lapse;
+    speedInput.value = String(Math.log10(rate));
+    speedReadout.textContent = formatRate(rate);
+    for (const [value, button] of presets) button.setAttribute("aria-pressed", String(value === rate));
+    pauseButton.setAttribute("aria-pressed", String(paused));
+    pauseButton.textContent = paused ? "Play" : "Pause";
+    pauseButton.disabled = restartButton.disabled = !lapse;
+  }
+
+  let clockText = "";
+  function setClock(date) {
+    const text = date.toLocaleString("en-GB", {
+      weekday: "short", day: "numeric", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+    if (text !== clockText) clockReadout.textContent = clockText = text;
+  }
+
+  panel.append(el("p", "section", "Screen previews"));
+  const previewLinks = el("div", "preview-links");
+  for (const [id, title] of [["top", "Top · pulsar map"], ["middle", "Middle · field"], ["bottom", "Bottom · earth"]]) {
+    const link = el("a", null, title);
+    link.href = `./preview.html?screen=${id}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+    previewLinks.append(link);
+  }
+  const directorLink = el("a", null, "Director · demo video editor");
+  directorLink.href = "./director.html";
+  directorLink.target = "_blank";
+  directorLink.rel = "noopener";
+  previewLinks.append(directorLink);
+  panel.append(previewLinks, el("p", "note", "Full-screen views for individual panels. Use the same URL on your Raspberry Pi."));
 
   const rows = new Map();
 
@@ -101,6 +189,64 @@ export function createPanel(config, displays, actions) {
   const screenToggle = toggle("Screens", true, actions.setScreens);
   const gridToggle = toggle("Grid · 100 mm", true, actions.setGrid);
   panel.append(frameToggle.label, braceToggle.label, screenToggle.label, gridToggle.label);
+
+  const rodColorLabel = el("label", "toggle", "Rod color");
+  const rodColor = el("input");
+  rodColor.type = "color";
+  rodColor.value = "#a7adb3";
+  rodColor.addEventListener("input", () => actions.setRodColor(rodColor.value));
+  rodColorLabel.append(rodColor);
+  panel.append(rodColorLabel);
+
+  function setRodColor(color) {
+    rodColor.value = color;
+  }
+
+  panel.append(el("p", "section", "Lighting"));
+  const lightingRow = el("div", "camera-row");
+  const defaultLight = el("button", null, "Default");
+  const studioLight = el("button", null, "Studio HDRI");
+  defaultLight.type = studioLight.type = "button";
+  defaultLight.setAttribute("aria-pressed", "true");
+  studioLight.setAttribute("aria-pressed", "false");
+  defaultLight.addEventListener("click", () => actions.setLighting("default"));
+  studioLight.addEventListener("click", () => actions.setLighting("studio"));
+  lightingRow.append(defaultLight, studioLight);
+  const lightingNote = el("p", "note", "Soft key, fill and rim lights with studio reflections.");
+  lightingNote.setAttribute("aria-live", "polite");
+  panel.append(lightingRow, lightingNote);
+
+  function setLighting(mode, message) {
+    defaultLight.setAttribute("aria-pressed", String(mode === "default"));
+    studioLight.setAttribute("aria-pressed", String(mode === "studio"));
+    lightingNote.textContent = message || "Soft key, fill and rim lights with studio reflections.";
+  }
+
+  panel.append(el("p", "section", "Background"));
+  const backgroundRow = el("div", "camera-row");
+  const backgroundButtons = new Map();
+  for (const [label, color] of [["Gray", "#808080"], ["Light", "#e8e8e4"], ["Dark", "#202328"]]) {
+    const button = el("button", null, label);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(color === "#808080"));
+    button.addEventListener("click", () => actions.setBackground(color));
+    backgroundButtons.set(color, button);
+    backgroundRow.append(button);
+  }
+  const backgroundLabel = el("label", "toggle", "Custom color");
+  const backgroundColor = el("input");
+  backgroundColor.type = "color";
+  backgroundColor.value = "#808080";
+  backgroundColor.addEventListener("input", () => actions.setBackground(backgroundColor.value));
+  backgroundLabel.append(backgroundColor);
+  panel.append(backgroundRow, backgroundLabel);
+
+  function setBackground(color) {
+    backgroundColor.value = color;
+    for (const [value, button] of backgroundButtons) {
+      button.setAttribute("aria-pressed", String(value === color));
+    }
+  }
 
   panel.append(el("p", "section", "Camera"));
   const cameraRow = el("div", "camera-row");
@@ -163,7 +309,21 @@ export function createPanel(config, displays, actions) {
     simulation.setAttribute("aria-pressed", String(simulated));
   }
 
-  return { refresh, setSelected, setProjection, setToggles, setField, resetTime };
+  setTimelapse({ lapse: false, rate: 3600, paused: false });
+
+  return {
+    setRodColor, setBackground, setLighting, refresh, setSelected, setProjection, setToggles, setField, resetTime,
+    setTimelapse, setClock,
+  };
+}
+
+// "1 h / s", "×20", "2.5 days / s": how much shown time passes each real second.
+function formatRate(rate) {
+  const round = (n) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
+  if (rate < 60) return `${round(rate)} s / s`;
+  if (rate < 3600) return `${round(rate / 60)} min / s`;
+  if (rate < 86400) return `${round(rate / 3600)} h / s`;
+  return `${round(rate / 86400)} ${rate < 86400 * 1.05 ? "day" : "days"} / s`;
 }
 
 function sliderField(label, range, onInput) {

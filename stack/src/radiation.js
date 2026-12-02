@@ -13,8 +13,8 @@ import { createPulsarMap } from "./pulsar.js";
 //                    current second.
 //   middle  FIELD    the air in between: one radial wave from the bottom left,
 //                    solved live so it runs round the spikes like sea round rocks.
-//                    Thin hairlines trace the wavefronts; the colour under them is
-//                    deliberately off (spectrum.js).
+//                    White rings trace the spikes; the colour is deliberately
+//                    off (spectrum.js).
 //   top     COSMOS   a pulsar map after the Pioneer plaque (pulsar.js): one white
 //                    line per hour, aimed through the month spike tips, which show
 //                    only as colour grain radiating over the black screen.
@@ -23,8 +23,8 @@ import { createPulsarMap } from "./pulsar.js";
 // the real glass and typed readouts (technical.js).
 //
 // One spike field runs through all three:
-//   black spikes      months  thick, in the middle, through every screen
-//   red-brown spikes  days    thin, round the outside, stopping under the top screen
+//   black spikes      months  thick, scattered, through every screen
+//   red-brown spikes  days    thin, scattered between them, stopping under the top screen
 //
 // Every spike and every ray is a single 3D object. A screen shows where it passes.
 
@@ -184,20 +184,40 @@ function drawJagged(ctx, x, y, radiusX, radiusY, seed) {
   ctx.fill();
 }
 
+// Where every spike stands on the floor, in millimetres, worked out once. Each
+// new spike goes to the best of many candidate spots: the one farthest from the
+// spikes already placed and from the screen edge. Months go first, so twelve months
+// alone already cover the screen; days then fill the biggest gaps between them.
+// The order never changes, so the field still grows by one spike at midnight.
+const FIELD_HALF = { x: 72, z: 38 };
+const ROOTS = (() => {
+  const roots = [];
+  for (let n = 0; n < 12 + 31; n += 1) {
+    let best = null;
+    let bestScore = -1;
+    for (let c = 0; c < 60; c += 1) {
+      const x = (hash(500 + n, c) * 2 - 1) * FIELD_HALF.x;
+      const z = (hash(900 + n, c) * 2 - 1) * FIELD_HALF.z;
+      // The edge counts as a neighbour at double distance, so spikes use the
+      // corners without crowding the bezel.
+      let score = 2 * Math.min(FIELD_HALF.x - Math.abs(x), FIELD_HALF.z - Math.abs(z)) + 6;
+      for (const r of roots) score = Math.min(score, Math.hypot(x - r.x, z - r.z));
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, z };
+      }
+    }
+    roots.push(best);
+  }
+  return roots;
+})();
+
 // One spike, in millimetres. y is height above the floor. Each month and each day
 // always gets the same spike, so the field grows by one at midnight.
 function makeSpike(kind, i) {
   const isMonth = kind === "month";
   const seed = (isMonth ? 0 : 100) + i + 1;
-  // Spikes keep apart so they can be counted. Months turn by the golden angle; days
-  // fill 31 places round the ring in a jumbled order.
-  const around = isMonth
-    ? i * 2.39996 + (hash(seed, 1) - 0.5) * 0.35
-    : (((i * 12) % 31) / 31) * Math.PI * 2 + (hash(seed, 1) - 0.5) * 0.06;
-  // Months cluster in the middle; days stand round the outside of them.
-  const out = isMonth ? 0.12 + 0.62 * Math.sqrt((i + 0.5) / 12) : 0.98 + hash(seed, 2) * 0.17;
-  const x = Math.cos(around) * out * 62;
-  const z = Math.sin(around) * out * 34;
+  const { x, z } = ROOTS[isMonth ? i : 12 + i];
   // The top screen is about 360 mm up: months pass through it, days stop short.
   const height = isMonth ? 430 + hash(seed, 3) * 60 : 285 + hash(seed, 3) * 55;
 
@@ -401,18 +421,23 @@ export function createRadiation(scene, screens, clock = () => new Date()) {
         for (const h of holes) drawJagged(ctx, h.x, h.y, h.size, h.size * 0.7, h.id + 50);
       }
 
-      // Ground shadows point away from the sun and widen as the minute fills.
+      const spikeRadius = (h) => Math.max(4.5, h.size * (level === 0 ? 0.9 : 0.65));
+
+      // Ground shadows point away from the sun and lengthen as the minute fills.
+      // Each starts exactly as wide as its spike's diamond base, seen across the
+      // shadow's direction, so shadow and spike meet cleanly.
       if (level === 0) {
         const grow = 0.85 + 0.15 * minuteFill(now);
         const sun = shadowAngle(now) + Math.PI;
         const angle = Math.atan2(-Math.sin(sun) * height * 0.34, -Math.cos(sun) * width * 0.38);
+        const across = Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle)));
         for (const h of holes) {
-          drawAsciiShadow(ctx, h.x, h.y, angle, 260 + h.size * 9, Math.max(16, h.size * 2.2) * grow, now);
+          drawAsciiShadow(ctx, h.x, h.y, angle, (260 + h.size * 9) * grow, 2 * spikeRadius(h) * across, now);
         }
       }
 
       for (const h of holes) {
-        const radius = Math.max(4.5, h.size * (level === 0 ? 0.9 : 0.65));
+        const radius = spikeRadius(h);
         // Ground spikes share consistent proportions with their tops cut through.
         drawSpike(ctx, h.x, h.y, level === 0 ? -Math.PI / 2 : h.angle,
           level === 0 ? radius * 2 : h.length, radius, style[h.kind], {

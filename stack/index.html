@@ -102,6 +102,15 @@
         text-transform: uppercase;
       }
 
+      .preview-links {
+        display: grid;
+        gap: 8px;
+      }
+
+      .preview-links a {
+        color: inherit;
+      }
+
       .time-input {
         box-sizing: border-box;
         width: 100%;
@@ -112,6 +121,23 @@
         color: inherit;
         background: transparent;
         border: 1px solid #c6c6c0;
+      }
+
+      .clock-readout {
+        margin: 6px 0 0;
+        font-variant-numeric: tabular-nums;
+        color: #3c3c39;
+      }
+
+      .preset-row button {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+
+      #panel button:disabled {
+        opacity: 0.4;
+        cursor: default;
+        background: transparent;
       }
 
       .block {
@@ -225,6 +251,6 @@
   </head>
   <body>
     <div id="view"></div>
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/main.js?v=connected-posts-2"></script>
   </body>
 </html>

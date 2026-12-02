@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createNavigation } from "./navigation.js";
 import { CONFIG } from "./config.js";
 import { createMaterials } from "./materials.js";
-import { createFrame } from "./frame.js";
+import { createFrame } from "./frame.js?v=connected-posts-2";
 import { createDisplays } from "./display.js";
 import { createLighting, createEnvironment, createStage } from "./lighting.js";
 import { createPanel } from "./ui.js";
@@ -26,20 +26,41 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 mount.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-createEnvironment(scene, renderer);
-createLighting(scene);
+const environment = createEnvironment(scene, renderer);
+const lighting = createLighting(scene);
 const stage = createStage(scene, CONFIG);
 
 const materials = createMaterials();
 const frame = createFrame(CONFIG, materials);
 const displays = createDisplays(CONFIG, materials, frame.anchorFor);
 scene.add(frame.group, displays.group);
-let debugTime = null;
-const radiation = createRadiation(scene, displays.displays, () => {
+// The time the screens show. Live by default. A debug time holds the clock at
+// that time of day. A timelapse runs on from wherever the clock stood, `rate`
+// shown seconds per real second, until it is switched off.
+const time = {
+  hold: null, // [h, m, s] or null
+  lapse: false,
+  rate: 3600,
+  paused: false,
+  baseReal: 0, // real ms when the timelapse last changed pace
+  baseShown: 0, // shown ms at that moment
+  startShown: 0, // shown ms when the timelapse began, for Restart
+};
+function shownTime() {
+  if (time.lapse) {
+    const run = time.paused ? 0 : (Date.now() - time.baseReal) * time.rate;
+    return new Date(time.baseShown + run);
+  }
   const now = new Date();
-  if (debugTime !== null) now.setHours(...debugTime, 0);
+  if (time.hold) now.setHours(...time.hold, 0);
   return now;
-});
+}
+// Pin the timelapse to the time showing now, before its pace changes.
+function rebase(shown = shownTime().getTime()) {
+  time.baseShown = shown;
+  time.baseReal = Date.now();
+}
+const radiation = createRadiation(scene, displays.displays, shownTime);
 
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 for (const display of displays.displays) {
@@ -74,6 +95,8 @@ const state = {
   braces: true,
   screens: true,
   grid: true,
+  background: "#808080",
+  lighting: "default",
   projection: "perspective",
   field: "realism", // the site opens on what the real screens show
   selected: null,
@@ -110,6 +133,35 @@ function setProjection(mode) {
   controls.object = activeCamera;
   panel.setProjection(mode);
   controls.update();
+}
+
+function setRodColor(color) {
+  materials.metal.color.set(color);
+  panel.setRodColor(color);
+}
+
+function setBackground(color) {
+  state.background = color;
+  renderer.setClearColor(color, 1);
+  panel.setBackground(color);
+}
+
+let lightingRequest = 0;
+async function setLighting(mode) {
+  const request = ++lightingRequest;
+  panel.setLighting(state.lighting, mode === "studio" ? "Loading HDRI…" : "");
+  try {
+    const apply = await environment.prepare(mode);
+    if (request !== lightingRequest) return;
+    apply();
+    lighting.setStudio(mode === "studio");
+    state.lighting = mode;
+    panel.setLighting(mode);
+  } catch (error) {
+    if (request !== lightingRequest) return;
+    console.error("Studio HDRI could not load", error);
+    panel.setLighting(state.lighting, "HDRI could not load. Try again.");
+  }
 }
 
 function fitOrthoFromPerspective() {
@@ -252,13 +304,56 @@ const panel = createPanel(CONFIG, displays.displays, {
     panel.setField(state.field);
   },
   setTime(value) {
-    debugTime = value ? value.split(":").map(Number) : null;
+    const parts = value ? value.split(":").map(Number) : null;
+    if (time.lapse && parts) {
+      // Jump the running timelapse to that time of day, on the day it has reached.
+      const jump = shownTime();
+      jump.setHours(parts[0], parts[1], parts[2] || 0, 0);
+      rebase(jump.getTime());
+      time.startShown = jump.getTime();
+      return;
+    }
+    time.hold = parts;
   },
+  setTimelapse(on) {
+    if (on === time.lapse) return;
+    if (on) {
+      rebase();
+      time.startShown = time.baseShown;
+      time.paused = false;
+    }
+    time.lapse = on;
+    panel.setTimelapse(time);
+  },
+  setTimelapseRate(rate) {
+    if (time.lapse) rebase();
+    time.rate = rate;
+    panel.setTimelapse(time);
+  },
+  setTimelapsePaused(paused) {
+    if (time.lapse) rebase();
+    time.paused = paused;
+    panel.setTimelapse(time);
+  },
+  restartTimelapse() {
+    rebase(time.lapse ? time.startShown : undefined);
+    if (!time.lapse) time.startShown = time.baseShown;
+  },
+  setRodColor,
+  setBackground,
+  setLighting,
   setProjection,
   resetCamera,
   resetAll() {
-    debugTime = null;
+    setRodColor("#a7adb3");
+    setBackground("#808080");
+    setLighting("default");
+    time.hold = null;
+    time.lapse = false;
+    time.paused = false;
+    time.rate = 3600;
     panel.resetTime();
+    panel.setTimelapse(time);
     for (const display of displays.displays) display.reset();
     state.frame = true;
     state.braces = true;
@@ -302,6 +397,7 @@ new ResizeObserver(resize).observe(mount);
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.05);
   radiation.update(delta);
+  panel.setClock(shownTime());
   navigation.update(delta);
   controls.update();
   renderer.render(scene, activeCamera);

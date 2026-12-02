@@ -53,34 +53,25 @@ function buildPosts(config) {
   return resolved;
 }
 
-function shift(point, normal, amount) {
-  return [
-    point[0] + normal[0] * amount,
-    point[1],
-    point[2] + normal[2] * amount,
-  ];
-}
-
-function addBrace(group, posts, face, idA, yA, idB, yB, radius, outset, material) {
-  const a = shift(pointOnPostAtY(posts[idA], yA), face.normal, outset);
-  const b = shift(pointOnPostAtY(posts[idB], yB), face.normal, outset);
+function addBrace(group, posts, idA, yA, idB, yB, radius, material) {
+  // Meet the post centerlines so the capped rods overlap the supports.
+  const a = pointOnPostAtY(posts[idA], yA);
+  const b = pointOnPostAtY(posts[idB], yB);
   group.add(createRod(a, b, radius, material));
 }
 
 function addX(group, posts, face, y0, y1, radius, config, material) {
   const stagger = config.frame.braceStagger[face.name] ?? 0;
-  const outset = config.frame.braceOutset;
-  addBrace(group, posts, face, face.a, y0, face.b, y1 + stagger, radius, outset, material);
-  addBrace(group, posts, face, face.b, y0, face.a, y1 - stagger, radius, outset + 7, material);
+  addBrace(group, posts, face.a, y0, face.b, y1 + stagger, radius, material);
+  addBrace(group, posts, face.b, y0, face.a, y1 - stagger, radius, material);
 }
 
 function addOne(group, posts, face, y0, y1, radius, config, material, upward) {
   const stagger = config.frame.braceStagger[face.name] ?? 0;
-  const outset = config.frame.braceOutset + 4;
   if (upward) {
-    addBrace(group, posts, face, face.a, y0, face.b, y1 + stagger, radius, outset, material);
+    addBrace(group, posts, face.a, y0, face.b, y1 + stagger, radius, material);
   } else {
-    addBrace(group, posts, face, face.b, y0, face.a, y1 - stagger, radius, outset, material);
+    addBrace(group, posts, face.b, y0, face.a, y1 - stagger, radius, material);
   }
 }
 
