@@ -1,5 +1,6 @@
-// The top screen: space, where the radiation comes from. No words; the only number
-// is the year, and it is hidden in the stars.
+// The top screen: space, where the radiation comes from, plotted on a polar
+// graticule like a star chart: rings every 64 px, a spoke for every hour of turn,
+// degree ticks, and a typed readout beside the sun and moon.
 //
 //   stars  -> hours: the whole sky turns once a day round the middle of the screen
 //   sun    -> hours: it circles the screen opposite the shadows on the ground,
@@ -12,6 +13,7 @@
 // The month spikes come through this screen too; see radiation.js.
 
 import { BONE, INK, hash, hourOfDay, shadowAngle } from "./elements.js";
+import { drawCaption, drawGraticule, drawReadout, drawRuler, MONO } from "./technical.js";
 
 // Each digit as strokes on a grid 1 wide and 2 tall, like a seven-segment display.
 // Only the stars along the strokes are drawn, never the strokes themselves.
@@ -100,7 +102,7 @@ export function drawYear(ctx, width, height, now) {
 }
 
 // Black space with a faint band of rust dust, painted once.
-export function paintSpace(ctx, width, height) {
+export function paintSpace(ctx, width, height, pxPerMm) {
   ctx.fillStyle = "#060404";
   ctx.fillRect(0, 0, width, height);
 
@@ -108,15 +110,15 @@ export function paintSpace(ctx, width, height) {
   for (let i = 0; i < 26000; i += 1) {
     const t = hash(i, 1);
     const spread = (hash(i, 2) - 0.5) * (hash(i, 3) * 300);
-    const x = t * width;
-    const y = height * 0.85 - t * height * 0.7 + spread;
-    ctx.fillStyle = `rgba(130, 46, 28, ${0.15 + hash(i, 4) * 0.35})`;
-    ctx.fillRect(x, y, 1 + hash(i, 5) * 2.5, 1 + hash(i, 9) * 2.5);
+    // Snapped to a 4 px lattice, so the dust reads as plotted points.
+    const x = Math.round((t * width) / 4) * 4;
+    const y = Math.round((height * 0.85 - t * height * 0.7 + spread) / 4) * 4;
+    ctx.fillStyle = `rgba(130, 46, 28, ${0.1 + hash(i, 4) * 0.3})`;
+    ctx.fillRect(x, y, 1.5, 1.5);
   }
-  for (let i = 0; i < 5000; i += 1) {
-    ctx.fillStyle = `rgba(236, 227, 204, ${hash(i, 6) * 0.06})`;
-    ctx.fillRect(hash(i, 7) * width, hash(i, 8) * height, 2, 2);
-  }
+  drawGraticule(ctx, width, height, "rgba(236, 227, 204, 0.22)");
+  drawRuler(ctx, width, height, pxPerMm, "rgba(236, 227, 204, 0.7)");
+  drawCaption(ctx, 40, height - 50, ["FIG. 1   COSMOS   POLAR PROJECTION", "GRATICULE 64 PX / 15° = 1 H"], "rgba(236, 227, 204, 0.7)");
 }
 
 // The stars never change, only turn, so they are made once.
@@ -208,4 +210,33 @@ export function drawMoon(ctx, width, height, now) {
   ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2);
   ctx.ellipse(x, y, Math.abs(edge), r, 0, Math.PI / 2, -Math.PI / 2, edge > 0);
   ctx.fill();
+}
+
+// Typed measurements beside the sun and the moon, and the sky's turn.
+export function drawCosmosReadouts(ctx, width, height, now, spikes) {
+  const ink = "rgba(236, 227, 204, 0.85)";
+  const sunAngle = shadowAngle(now) + Math.PI;
+  const sun = orbit(width, height, sunAngle);
+  const moon = orbit(width, height, shadowAngle(now));
+  const deg = (a) => ((((a * 180) / Math.PI) % 360) + 360) % 360;
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const side = (p) => (p.x > width / 2 ? -1 : 1);
+  drawReadout(ctx, sun.x, sun.y, [
+    "SOL",
+    `θ=${deg(sunAngle).toFixed(2).padStart(6, "0")}°`,
+    `H=${String(now.getHours()).padStart(2, "0")}/24`,
+  ], ink, side(sun) * 70, -58);
+  drawReadout(ctx, moon.x, moon.y, [
+    "LUNA",
+    `φ=${(now.getDate() / daysInMonth).toFixed(3)}`,
+    `D=${String(now.getDate()).padStart(2, "0")}/${daysInMonth}`,
+  ], ink, side(moon) * 60, 48);
+  ctx.save();
+  ctx.fillStyle = ink;
+  ctx.font = `10px ${MONO}`;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillText(`ROT ${deg((hourOfDay(now) / 24) * Math.PI * 2).toFixed(3)}°`, width - 40, 30);
+  ctx.fillText(`M=${String(spikes).padStart(2, "0")}  Y=${now.getFullYear()}`, width - 40, 42);
+  ctx.restore();
 }

@@ -2,7 +2,7 @@
 // It is one 3D line, so it crosses each screen at a real place, top first:
 //
 //   top     a pale streak and a small burst, where it enters
-//   middle  a ring spreads out from where it passed: the particle becomes a wave
+//   middle  nothing: that screen shows only the wave (spectrum.js)
 //   bottom  it lands and leaves a track (elements.js). The tracks of this minute
 //           stay, so their number is the seconds.
 
@@ -89,9 +89,6 @@ export function drawRayHit(ctx, level, hit, age, ray) {
   if (level === 2) {
     drawStreak(ctx, hit, age, 1.6, ray.heavy ? 5 : 3);
     drawBurst(ctx, hit, age, ray.second, ray.heavy ? 40 : 22);
-  } else if (level === 1) {
-    drawStreak(ctx, hit, age, 0.6, ray.heavy ? 5 : 3);
-    drawRipple(ctx, hit, age, ray.heavy ? 260 : 170, 1.4);
   } else {
     drawStreak(ctx, hit, age, 0.3, ray.heavy ? 5 : 3);
     drawRipple(ctx, hit, age, 50, 0.5);

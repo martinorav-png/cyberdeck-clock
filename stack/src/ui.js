@@ -39,6 +39,32 @@ export function createPanel(config, displays, actions) {
     el("p", "note", "Realism shows only the screens. Simulation adds the spikes and rays in between."),
   );
 
+  panel.append(el("p", "section", "Debug time"));
+  const timeLabel = el("label", "slider", "Time override");
+  const timeInput = el("input", "time-input");
+  timeInput.type = "time";
+  timeInput.step = "1";
+  timeLabel.append(timeInput);
+  const liveTime = el("button", null, "Live time");
+  liveTime.type = "button";
+  const timeNote = el("p", "note", "Using live local time.");
+  function resetTime() {
+    timeInput.value = "";
+    actions.setTime("");
+    timeNote.textContent = "Using live local time.";
+  }
+  timeInput.addEventListener("input", () => {
+    if (!timeInput.validity.valid) return;
+    actions.setTime(timeInput.value);
+    timeNote.textContent = timeInput.value
+      ? "Time held for debugging · today's date."
+      : "Using live local time.";
+  });
+  liveTime.addEventListener("click", resetTime);
+  const timeRow = el("div", "camera-row");
+  timeRow.append(timeLabel, liveTime);
+  panel.append(timeRow, timeNote);
+
   const rows = new Map();
 
   const ordered = [...displays].reverse();
@@ -97,7 +123,11 @@ export function createPanel(config, displays, actions) {
   resetAll.addEventListener("click", actions.resetAll);
   resetRow.append(resetView, resetAll);
 
-  panel.append(cameraRow, resetRow);
+  panel.append(
+    cameraRow,
+    resetRow,
+    el("p", "note", "WASD move · Q/E down/up · Shift faster. Mouse look button captures the cursor; Esc releases it. Right-drag look · Left-drag orbit · Scroll zoom."),
+  );
   document.body.append(panel);
 
   function refresh() {
@@ -133,7 +163,7 @@ export function createPanel(config, displays, actions) {
     simulation.setAttribute("aria-pressed", String(simulated));
   }
 
-  return { refresh, setSelected, setProjection, setToggles, setField };
+  return { refresh, setSelected, setProjection, setToggles, setField, resetTime };
 }
 
 function sliderField(label, range, onInput) {

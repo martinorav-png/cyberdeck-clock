@@ -1,15 +1,16 @@
-// Earth and air: the time marks on the bottom and middle screens. No words, no numbers.
-//
-//   spike shadows -> hours: they turn once a day. Midnight points to the front,
-//                    06:00 left, noon back, 18:00 right. Carved marks round the
-//                    edge of the ground read them like a sundial.
-//   darkness      -> night
-//   wave rings    -> minutes (middle): a thick ring is ten minutes, a thin ring one
-//   wave field    -> the month spikes give off waves; they move out one step a second
-//   trails        -> seconds (bottom): each second a ray from space lands and leaves
-//                    one trail. They are wiped when the minute is full.
+import { MONO } from "./technical.js";
 
-export const FLATTEN = 0.65; // the ground is seen at an angle, so circles become ovals
+// Earth: the time marks on the bottom screen. The middle screen's field is in
+// spectrum.js.
+//
+//   spike shadows -> seconds: each shadow is typed out of the current second,
+//                    "37373737", like a SYMAP density map. They widen and the type
+//                    gets heavier as the minute fills, then reset at :00.
+//   carved marks  -> the 24-hour dial round the edge of the ground
+//   darkness      -> night
+//   trails        -> seconds: each second a ray from space lands and leaves one
+//                    trail. They are wiped when the minute is full.
+
 export const BONE = "#ece3cc";
 export const INK = "#160b07";
 
@@ -20,7 +21,7 @@ export function hash(seed, index) {
 }
 
 export function hourOfDay(now) {
-  return now.getHours() + now.getMinutes() / 60;
+  return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600 + now.getMilliseconds() / 3600000;
 }
 
 // Which way the shadows point on a screen, as an angle. The sun is the other way.
@@ -44,53 +45,141 @@ function fillTriangle(ctx, ax, ay, bx, by, cx, cy) {
   ctx.fill();
 }
 
-// --- Hours --------------------------------------------------------------
+// --- Seconds as type -----------------------------------------------------
 
-// The shadow thrown along the ground by one spike standing at (x, y).
-export function drawSunShadow(ctx, x, y, baseLength, width, now, alpha) {
-  const hour = hourOfDay(now);
-  const angle = shadowAngle(now);
-  const length = baseLength * (0.75 + 0.55 * Math.abs(Math.sin(((hour - 12) / 12) * Math.PI)));
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-
-  ctx.fillStyle = `rgba(14, 8, 5, ${alpha})`;
-  fillTriangle(
-    ctx,
-    x + dx * length,
-    y + dy * length * FLATTEN,
-    x - (dy * width) / 2,
-    y + (dx * width * FLATTEN) / 2,
-    x + (dy * width) / 2,
-    y - (dx * width * FLATTEN) / 2,
-  );
+// How far through the minute we are, 0 at :00 to 1 at :59.999.
+export function minuteFill(now) {
+  return (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
 }
+
+// The type for the shadows, set once per second instead of once per frame: a
+// small tile holding two rows of the current second (the second row shifted by
+// one character), pre-blurred at a few strengths. Shadows are filled with it as
+// a repeating pattern, so no text is drawn while the clock runs.
+const BLURS = [0.15, 0.4, 0.7, 1.0, 1.3, 1.6, 1.95]; // px, sharp at the root to soft at the tip
+let typeKey = "";
+let typeSet = null;
+
+function setType(ctx, text, weight, size) {
+  const key = `${text}|${weight}|${size}`;
+  if (key === typeKey) return typeSet;
+  typeKey = key;
+  const font = `${weight} ${size}px ${MONO}`;
+  ctx.save();
+  ctx.font = font;
+  const charW = ctx.measureText(text).width / text.length;
+  ctx.restore();
+  const lead = size * 0.96;
+  const w = Math.max(1, Math.round(charW * text.length));
+  const h = Math.max(1, Math.round(lead * 2));
+
+  const sharp = document.createElement("canvas");
+  sharp.width = w;
+  sharp.height = h;
+  const s = sharp.getContext("2d");
+  s.font = font;
+  s.fillStyle = "rgb(22, 11, 7)";
+  s.textBaseline = "middle";
+  for (let c = 0; c < text.length; c += 1) {
+    s.fillText(text[c], c * charW, lead * 0.5); // even rows
+    s.fillText(text[(c + 1) % text.length], c * charW, lead * 1.5); // odd rows, one character on
+  }
+
+  // Blur a 3 x 3 repeat and keep the middle, so the tile still joins up seamlessly.
+  const repeat = document.createElement("canvas");
+  repeat.width = w * 3;
+  repeat.height = h * 3;
+  const r = repeat.getContext("2d");
+  for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) r.drawImage(sharp, i * w, j * h);
+  const soft = document.createElement("canvas");
+  soft.width = w * 3;
+  soft.height = h * 3;
+  const sc = soft.getContext("2d");
+  const offset = new DOMMatrix([1, 0, 0, 1, 0, -lead * 0.5]); // row centres on y = 0, lead, ...
+  const patterns = BLURS.map((blur) => {
+    sc.clearRect(0, 0, w * 3, h * 3);
+    sc.filter = `blur(${blur}px)`;
+    sc.drawImage(repeat, 0, 0);
+    sc.filter = "none";
+    const tile = document.createElement("canvas");
+    tile.width = w;
+    tile.height = h;
+    tile.getContext("2d").drawImage(soft, w, h, w, h, 0, 0, w, h);
+    const pattern = ctx.createPattern(tile, "repeat");
+    pattern.setTransform(offset);
+    return pattern;
+  });
+  typeSet = { charW, patterns };
+  return typeSet;
+}
+
+// How dark the type is at `d` (0 at the spike, 1 at the tip).
+function inkAt(d, fill) {
+  const stops = [[0, 0.88 + fill * 0.1], [0.5, 0.8], [0.82, 0.48], [1, 0]];
+  for (let i = 1; i < stops.length; i += 1) {
+    if (d <= stops[i][0]) {
+      const [d0, a0] = stops[i - 1];
+      const [d1, a1] = stops[i];
+      return a0 + ((a1 - a0) * (d - d0)) / (d1 - d0);
+    }
+  }
+  return 0;
+}
+
+// A shadow set in type: a broad truncated silhouette along `angle`, `length` long and
+// `width` wide at the root, filled with rows of the current second, repeated.
+// The ink fades and diffuses with distance from the spike. It is filled in bands a
+// few characters long; band edges fall between characters, never through a digit.
+export function drawAsciiShadow(ctx, x, y, angle, length, width, now, size = 10) {
+  const fill = minuteFill(now);
+  const text = String(now.getSeconds()).padStart(2, "0");
+  const weight = 700 + Math.round(fill * 2) * 100; // 700 .. 900
+  const { charW, patterns } = setType(ctx, text, weight, size);
+  const half = (at) => (width / 2) * (1 - 0.35 * Math.min(1, at / length));
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, -half(0));
+  ctx.lineTo(length, -half(length));
+  ctx.lineTo(length, half(length));
+  ctx.lineTo(0, half(0));
+  ctx.closePath();
+  const wash = ctx.createLinearGradient(0, 0, length, 0);
+  wash.addColorStop(0, "rgba(14, 8, 5, 0.19)");
+  wash.addColorStop(0.55, "rgba(14, 8, 5, 0.12)");
+  wash.addColorStop(1, "rgba(14, 8, 5, 0)");
+  ctx.fillStyle = wash;
+  ctx.fill();
+
+  const band = charW * 3;
+  for (let x0 = 0; x0 < length; x0 += band) {
+    const x1 = Math.min(length, x0 + band);
+    const d = (x0 + x1) / 2 / length;
+    const alpha = inkAt(d, fill);
+    if (alpha <= 0.005) break;
+    const blur = 0.15 + 1.8 * d * d;
+    let pick = 0;
+    for (let i = 1; i < BLURS.length; i += 1) if (Math.abs(BLURS[i] - blur) < Math.abs(BLURS[pick] - blur)) pick = i;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = patterns[pick];
+    ctx.beginPath();
+    ctx.moveTo(x0, -half(x0));
+    ctx.lineTo(x1, -half(x1));
+    ctx.lineTo(x1, half(x1));
+    ctx.lineTo(x0, half(x0));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// --- Hours --------------------------------------------------------------
 
 // The size of the sundial ring, in pixels.
 function dialSize(width, height) {
   return { rx: width * 0.465, ry: height * 0.44 };
-}
-
-// The shadow of the whole field, cast from its middle out to the carved ring.
-// It is the hand that is read against the marks.
-export function drawFieldShadow(ctx, width, height, now) {
-  const { rx, ry } = dialSize(width, height);
-  const angle = shadowAngle(now);
-  const cx = width / 2;
-  const cy = height / 2;
-  const tipX = cx + Math.cos(angle) * rx * 0.97;
-  const tipY = cy + Math.sin(angle) * ry * 0.97;
-  const side = 22;
-  ctx.fillStyle = "rgba(14, 8, 5, 0.62)";
-  fillTriangle(
-    ctx,
-    tipX,
-    tipY,
-    cx - Math.sin(angle) * side,
-    cy + Math.cos(angle) * side,
-    cx + Math.sin(angle) * side,
-    cy - Math.cos(angle) * side,
-  );
 }
 
 // A warning sign without words: three thorns bursting out of one point.
@@ -133,69 +222,6 @@ export function drawDial(ctx, width, height) {
     const w = hour % 3 === 0 ? 5 : 3.5;
     ctx.fillStyle = INK;
     fillTriangle(ctx, x - dx * length, y - dy * length, x - dy * w, y + dx * w, x + dy * w, y - dx * w);
-  }
-}
-
-// --- Minutes ------------------------------------------------------------
-
-// One rippled ring round the middle of the screen. Where a spike stands close to
-// the ring, the ring is pushed out round it, as a wave bends round a post.
-function drawWave(ctx, width, height, radius, thickness, seed, posts) {
-  ctx.beginPath();
-  for (let i = 0; i <= 140; i += 1) {
-    const angle = (i / 140) * Math.PI * 2;
-    let r = radius * (1 + 0.02 * Math.sin(angle * 14 + seed));
-    let x = width / 2 + Math.cos(angle) * r;
-    let y = height / 2 + Math.sin(angle) * r * 0.56;
-    for (const p of posts) {
-      const d = Math.hypot(x - p.x, y - p.y);
-      if (d < 55) r += (55 - d) * 0.45;
-    }
-    x = width / 2 + Math.cos(angle) * r;
-    y = height / 2 + Math.sin(angle) * r * 0.56;
-    ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.strokeStyle = "rgba(10, 4, 3, 0.85)";
-  ctx.lineWidth = thickness + 5;
-  ctx.stroke();
-  ctx.strokeStyle = BONE;
-  ctx.lineWidth = thickness;
-  ctx.stroke();
-}
-
-// Minutes: thick rings for the tens (inside), thin rings for the rest (outside).
-export function drawMinuteWaves(ctx, width, height, now, posts) {
-  const minutes = now.getMinutes();
-  const tens = Math.floor(minutes / 10);
-  const ones = minutes % 10;
-  const drift = now.getTime() / 350; // the ripples creep round
-
-  for (let i = 0; i < tens; i += 1) {
-    drawWave(ctx, width, height, 80 + i * 40, 11, drift + i, posts);
-  }
-  for (let i = 0; i < ones; i += 1) {
-    drawWave(ctx, width, height, 80 + tens * 40 + i * 22, 3.5, drift + tens + i, posts);
-  }
-}
-
-// The waves the month spikes give off, crossing each other on the middle screen:
-// every spike sends out its own rings, which fade as they spread. The rings move
-// out by one step each second.
-const WAVE_STEP = 44; // pixels between two rings
-
-export function drawWaveField(ctx, sources, now) {
-  const step = (now.getMilliseconds() / 1000) * WAVE_STEP;
-  ctx.lineWidth = 3;
-  for (const s of sources) {
-    for (let n = 0; n < 16; n += 1) {
-      const r = 14 + n * WAVE_STEP + step;
-      const a = 0.85 / (1 + r * 0.012);
-      ctx.strokeStyle = `rgba(190, 86, 54, ${a})`;
-      ctx.beginPath();
-      ctx.ellipse(s.x, s.y, r, r * 0.6, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
   }
 }
 

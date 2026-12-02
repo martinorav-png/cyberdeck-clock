@@ -1,28 +1,26 @@
 import * as THREE from "three";
-import {
-  drawWaveField,
-  drawDial,
-  drawFieldShadow,
-  drawMinuteWaves,
-  drawNight,
-  drawSunShadow,
-  drawTrack,
-  hash,
-} from "./elements.js";
-import { drawMoon, drawStars, drawSun, drawYear, makeStars, paintSpace } from "./cosmos.js";
+import { drawAsciiShadow, hash, minuteFill, shadowAngle } from "./elements.js";
+import { drawCosmosReadouts, drawMoon, drawStars, drawSun, drawYear, makeStars, paintSpace } from "./cosmos.js";
 import { ageAt, createRayMesh, drawRayHit, FALL, makeRay } from "./rays.js";
+import { createSpectrum } from "./spectrum.js";
+import { createPulsarMap } from "./pulsar.js";
 
 // The stack is one journey, from the ground up into space:
 //
-//   bottom  EARTH   dust and buried danger. A spike field breaks out of it, after the
-//                   WIPP nuclear warning designs (Michael Brill, drawn by Safdar Abidi).
-//                   The spikes' shadows tell the hour against carved warning marks.
-//                   Rays from space land here; their tracks count the seconds.
-//   middle  WAVES   the air in between, dark red-brown. The spikes give off waves
-//                   that cross each other. Rings count the minutes.
-//   top     COSMOS  black space. The sun (hours), the moon (days), turning stars,
-//                   the year written faintly in stars,
-//                   and the ray of each second arriving.
+//   bottom  EARTH    inverted: pale spikes on black, nothing behind them. A spike
+//                    field after the WIPP nuclear warning designs (Michael Brill,
+//                    drawn by Safdar Abidi). The shadows are typed out of the
+//                    current second.
+//   middle  FIELD    the air in between: one radial wave from the bottom left,
+//                    solved live so it runs round the spikes like sea round rocks.
+//                    Thin hairlines trace the wavefronts; the colour under them is
+//                    deliberately off (spectrum.js).
+//   top     COSMOS   a pulsar map after the Pioneer plaque (pulsar.js): one white
+//                    line per hour, aimed through the month spike tips, which show
+//                    only as colour grain radiating over the black screen.
+//
+// The top two screens are set as technical plates: millimetre rulers measured on
+// the real glass and typed readouts (technical.js).
 //
 // One spike field runs through all three:
 //   black spikes      months  thick, in the middle, through every screen
@@ -41,7 +39,7 @@ const STYLE = [
   {
     rim: "#3d140e",
     pit: "#1c0a07",
-    month: { dark: "#0e0a08", lit: "#5d554a" },
+    month: { dark: "#080a0c", lit: "#63665a" },
     day: { dark: "#5c1408", lit: "#b04a2e" },
   },
   {
@@ -58,13 +56,10 @@ const STYLE = [
   },
 ];
 
-const RISE = 0.35; // how far height "stands up" in a screen picture
 const MOST_SPIKES = 12 + 31;
 
-// For the bottom, middle and top screen.
-// Millimetres of a spike drawn above a screen. On the bottom and middle screens it only sets the
-// spike's direction: the spike itself runs off the picture (see pastTheEdge).
-const SLICE_HEIGHT = [55, 90, 110];
+// Show a short section above each panel, keeping the view focused on tips and bases.
+const SLICE_HEIGHT = 12;
 const THICKNESS = [0.75, 1, 1.4]; // keeps the thin tops of the spikes visible
 
 // Seconds. The field grows once and then stays.
@@ -84,58 +79,96 @@ function fillTriangle(ctx, ax, ay, bx, by, cx, cy) {
   ctx.fill();
 }
 
-// A spike on a screen: one long triangle, split into a dark and a lit side.
-function drawSpike(ctx, x, y, angle, length, width, look) {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-  const tipX = x + dx * length;
-  const tipY = y + dy * length;
-  const sideX = (-dy * width) / 2;
-  const sideY = (dx * width) / 2;
-  ctx.fillStyle = look.dark;
-  fillTriangle(ctx, tipX, tipY, x + sideX, y + sideY, x - sideX, y - sideY);
-  ctx.fillStyle = look.lit;
-  fillTriangle(ctx, tipX, tipY, x - sideX * 0.8, y - sideY * 0.8, x - sideX * 0.1, y - sideY * 0.1);
-}
-
-// How long a spike starting at (x, y) has to be for its tip to lie well outside the
-// screen. At the edge it is still a good part of its full width, so it reads as
-// cut off by the frame, not as about to end.
-function pastTheEdge(x, y, angle, width, height) {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-  const toSide = dx > 0 ? (width - x) / dx : dx < 0 ? -x / dx : Infinity;
-  const toEnd = dy > 0 ? (height - y) / dy : dy < 0 ? -y / dy : Infinity;
-  const edge = Math.min(toSide, toEnd); // distance to where it leaves the screen
-  return edge * 1.4 + 60;
-}
-
-function addGrain(ctx, width, height, count, rgb, most) {
-  for (let i = 0; i < count; i += 1) {
-    ctx.fillStyle = `rgba(${rgb}, ${hash(i, 1) * most})`;
-    ctx.fillRect(hash(i, 2) * width, hash(i, 3) * height, 2, 2);
+// A small, repeatable mineral grain shared by every spike face.
+let stoneTile;
+const stonePatterns = new WeakMap();
+function stonePattern(ctx) {
+  if (!stoneTile) {
+    stoneTile = document.createElement("canvas");
+    stoneTile.width = stoneTile.height = 64;
+    const grain = stoneTile.getContext("2d");
+    for (let y = 0; y < 64; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const value = hash(x + 71, y + 31);
+        grain.fillStyle = value < 0.5 ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.18)";
+        grain.fillRect(x, y, 1, 1);
+      }
+    }
   }
+  if (!stonePatterns.has(ctx)) stonePatterns.set(ctx, ctx.createPattern(stoneTile, "repeat"));
+  return stonePatterns.get(ctx);
 }
 
-// EARTH: plain dust with fine grain, and the carved hour marks.
+// The lower slice has chamfered corners and a narrow bevel around its cut face.
+function drawSpike(ctx, x, y, angle, length, radius, look, { sliced } = {}) {
+  const tipX = x + Math.cos(angle) * length;
+  const tipY = y + Math.sin(angle) * length;
+  const square = [[x, y - radius], [x + radius, y], [x, y + radius], [x - radius, y]];
+  const shade = (amount) => new THREE.Color(look.dark).lerp(new THREE.Color(look.lit), amount).getStyle();
+  const polygon = (points, color) => {
+    ctx.beginPath();
+    points.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (sliced) {
+      // The same fine grain covers sides and cap; clipping keeps the silhouette clean.
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = stonePattern(ctx);
+      ctx.fillRect(x - radius - 2, Math.min(y, tipY) - radius - 2,
+        radius * 2 + Math.abs(tipX - x) + 4, length + radius * 2 + 4);
+      ctx.restore();
+    }
+  };
+  if (!sliced) {
+    for (let i = 0; i < square.length; i += 1) {
+      ctx.fillStyle = i < 2 ? look.dark : look.lit;
+      const a = square[i];
+      const b = square[(i + 1) % square.length];
+      fillTriangle(ctx, tipX, tipY, a[0], a[1], b[0], b[1]);
+    }
+    return;
+  }
+
+  // Replace each diamond corner with a short face, rather than a hard crease.
+  const corners = square.flatMap((point, i) =>
+    [square[(i + 3) % 4], square[(i + 1) % 4]].map((neighbor) => [
+      point[0] + (neighbor[0] - point[0]) * 0.14,
+      point[1] + (neighbor[1] - point[1]) * 0.14,
+    ]));
+  const cap = corners.map(([cx, cy]) => [tipX + (cx - x) * 0.72, tipY + (cy - y) * 0.72]);
+  const faceLight = [0.18, 0.05, 0.2, 0.38, 0.7, 0.95, 0.72, 0.45];
+  // Paint rear faces first, then the front faces that occlude them.
+  const faceOrder = corners.map((_, i) => i).sort((a, b) => {
+    const depth = (i) => corners[i][1] + corners[(i + 1) % corners.length][1];
+    return depth(a) - depth(b);
+  });
+  for (const i of faceOrder) {
+    const next = (i + 1) % corners.length;
+    polygon([corners[i], corners[next], cap[next], cap[i]], shade(faceLight[i]));
+  }
+
+  // Inset the flat cut surface, leaving a slim sloping rim with directional light.
+  const inset = cap.map(([cx, cy]) => [tipX + (cx - tipX) * 0.86, tipY + (cy - tipY) * 0.86]);
+  for (let i = 0; i < cap.length; i += 1) {
+    const next = (i + 1) % cap.length;
+    polygon([cap[i], cap[next], inset[next], inset[i]], shade(0.35 + faceLight[i] * 0.55));
+  }
+  polygon(inset, shade(0.62));
+}
+
+// EARTH: one flat ground and nothing else. The whole screen is inverted after it
+// is drawn (see paint), so white here becomes a pure black background.
 function paintGround(ctx, width, height) {
-  const dust = ctx.createRadialGradient(width / 2, height / 2, width * 0.1, width / 2, height / 2, width * 0.7);
-  dust.addColorStop(0, "#c8bda7");
-  dust.addColorStop(1, "#7a6e5b");
-  ctx.fillStyle = dust;
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
-  addGrain(ctx, width, height, 7000, "28, 20, 14", 0.28);
-  drawDial(ctx, width, height);
 }
 
-// WAVES: the dark red-brown from the moodboard.
+// FIELD: the spectrum is solved every frame and covers this completely.
 function paintAir(ctx, width, height) {
-  const air = ctx.createRadialGradient(width / 2, height / 2, width * 0.05, width / 2, height / 2, width * 0.65);
-  air.addColorStop(0, "#4a1a11");
-  air.addColorStop(1, "#160705");
-  ctx.fillStyle = air;
+  ctx.fillStyle = "#1a0a63";
   ctx.fillRect(0, 0, width, height);
-  addGrain(ctx, width, height, 6000, "236, 227, 204", 0.05);
 }
 
 // The jagged hole where a spike breaks through.
@@ -191,7 +224,7 @@ function makeField(date) {
 // Where a straight 3D line from `low` to `high` passes through one screen, in that
 // screen's pixels. Null if it misses. Tilting a screen moves the crossing, because
 // it is worked out from the screen's pose.
-function crossing(screen, low, high, sliceHeight) {
+function crossing(screen, low, high, sliceHeight, rise = 0.35) {
   const { surface, activeWidth, activeDepth } = screen;
   const { width, height } = screen.canvas;
   // In the screen's own space, z is the distance above the glass.
@@ -203,13 +236,14 @@ function crossing(screen, low, high, sliceHeight) {
   const point = a.clone().lerp(b, along);
   if (Math.abs(point.x) > activeWidth / 2 || Math.abs(point.y) > activeDepth / 2) return null;
 
-  // The part just above the glass, drawn as if standing up out of the picture.
+  // Project the part above the glass onto its plane. Rays retain their drawn trail;
+  // spikes use zero rise so vertical height does not become a false side view.
   const above = b.sub(point);
   if (above.z > sliceHeight) above.multiplyScalar(sliceHeight / above.z);
   const scaleX = width / activeWidth; // pixels per millimetre
   const scaleY = height / activeDepth;
   const dx = above.x * scaleX;
-  const dy = -(above.y + above.z * RISE) * scaleY;
+  const dy = -(above.y + above.z * rise) * scaleY;
 
   return {
     along,
@@ -227,15 +261,18 @@ export function createRadiation(scene, screens, clock = () => new Date()) {
   let today = clock().toDateString();
   let field = makeField(clock());
   const { width, height } = screens[0].canvas;
+  const pxPerMm = width / screens[0].activeWidth;
 
   // The still part of each screen, painted once: ground, air, space.
   const bases = [paintGround, paintAir, paintSpace].map((paint) => {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    paint(canvas.getContext("2d"), width, height);
+    paint(canvas.getContext("2d"), width, height, pxPerMm);
     return canvas;
   });
+  const spectrum = createSpectrum(width, height);
+  const pulsars = createPulsarMap(width, height);
   const stars = makeStars();
 
   // A four-sided cone with its base at the origin, so scaling grows it from the root.
@@ -295,7 +332,7 @@ export function createRadiation(scene, screens, clock = () => new Date()) {
     const holes = [];
     list.forEach((piece, id) => {
       if (piece.radius === 0) return;
-      const hit = crossing(screen, piece.start, piece.end, SLICE_HEIGHT[level]);
+      const hit = crossing(screen, piece.start, piece.end, SLICE_HEIGHT, 0);
       if (!hit) return;
       // A spike is thinner higher up.
       const size = piece.radius * (1 - hit.along) * hit.scaleX * THICKNESS[level];
@@ -316,67 +353,94 @@ export function createRadiation(scene, screens, clock = () => new Date()) {
     return list;
   }
 
+  // The top screen is plain black and the ground only changes once a second (or
+  // when a spike moves), so neither is repainted, or sent to the GPU again, until
+  // then. Only the middle screen's wave moves every frame.
+  const painted = ["", "", ""];
+
   // What the real screens would show.
   function paint(list, now) {
-    const minuteStart = now.getHours() * 3600 + now.getMinutes() * 60;
-    const second = minuteStart + now.getSeconds();
+    const second = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
     const falling = rays(now, second);
 
     screens.forEach((screen, level) => {
       const ctx = screen.ctx;
       const style = STYLE[level];
       screen.surface.updateWorldMatrix(true, false);
-      const holes = cut(screen, list, level);
+      // The top screen is the pulsar map: hour lines and the grain off the spike tips.
+      if (screen.id === "top") {
+        if (pulsars(ctx, cut(screen, list, level), now)) screen.texture.needsUpdate = true;
+        return;
+      }
+      const holes = cut(screen, list, level).filter((h) => level !== 0 || h.kind !== "day");
+      if (level === 0) {
+        const key = `${now.getTime() / 1000 | 0}|${holes.map((h) => `${h.x | 0},${h.y | 0},${h.size | 0}`).join(";")}`;
+        if (painted[level] === key) return;
+        painted[level] = key;
+      }
+      // The middle screen is the wave, running round the spikes like sea round rocks.
+      if (level === 1) {
+        if (spectrum(ctx, holes, now)) screen.texture.needsUpdate = true;
+        return;
+      }
       const hits = falling
         .map((r) => ({ ...r, hit: crossing(screen, r.ray.floor, r.ray.sky, 120) }))
         .filter((r) => r.hit);
 
       ctx.drawImage(bases[level], 0, 0);
 
-      if (level === 1) {
-        drawWaveField(ctx, holes.filter((h) => h.kind === "month"), now);
-      }
       if (level === 2) {
         drawStars(ctx, width, height, stars, now);
         drawYear(ctx, width, height, now);
-      } else {
-        drawNight(ctx, width, height, now, level === 0 ? 0.5 : 0.3);
       }
 
-      ctx.fillStyle = style.rim;
-      for (const h of holes) drawJagged(ctx, h.x, h.y, h.size * 1.7, h.size * 1.2, h.id);
-      ctx.fillStyle = style.pit;
-      for (const h of holes) drawJagged(ctx, h.x, h.y, h.size, h.size * 0.7, h.id + 50);
+      if (level === 2) {
+        ctx.fillStyle = style.rim;
+        for (const h of holes) drawJagged(ctx, h.x, h.y, h.size * 1.7, h.size * 1.2, h.id);
+        ctx.fillStyle = style.pit;
+        for (const h of holes) drawJagged(ctx, h.x, h.y, h.size, h.size * 0.7, h.id + 50);
+      }
 
-      // Shadows fall on the ground and in the air, not in space.
-      if (level === 0) drawFieldShadow(ctx, width, height, now);
-      if (level < 2) {
+      // Ground shadows point away from the sun and widen as the minute fills.
+      if (level === 0) {
+        const grow = 0.85 + 0.15 * minuteFill(now);
+        const sun = shadowAngle(now) + Math.PI;
+        const angle = Math.atan2(-Math.sin(sun) * height * 0.34, -Math.cos(sun) * width * 0.38);
         for (const h of holes) {
-          drawSunShadow(ctx, h.x, h.y, 120 + h.size * 4, Math.max(10, h.size * 1.3), now, level === 0 ? 0.56 : 0.7);
+          drawAsciiShadow(ctx, h.x, h.y, angle, 260 + h.size * 9, Math.max(16, h.size * 2.2) * grow, now);
         }
       }
-      if (level === 1) drawMinuteWaves(ctx, width, height, now, holes);
 
       for (const h of holes) {
-        // On the bottom and middle screens every spike is still far from its tip, so
-        // it runs on out of the picture instead of coming to a point.
-        const length = level < 2 ? pastTheEdge(h.x, h.y, h.angle, width, height) : h.length;
-        drawSpike(ctx, h.x, h.y, h.angle, length, Math.max(9, h.size * 1.3), style[h.kind]);
+        const radius = Math.max(4.5, h.size * (level === 0 ? 0.9 : 0.65));
+        // Ground spikes share consistent proportions with their tops cut through.
+        drawSpike(ctx, h.x, h.y, level === 0 ? -Math.PI / 2 : h.angle,
+          level === 0 ? radius * 2 : h.length, radius, style[h.kind], {
+            sliced: level === 0,
+          });
       }
       // Sun and moon over the spikes, so a spike never hides them.
       if (level === 2) {
         drawMoon(ctx, width, height, now);
         drawSun(ctx, width, height, now);
+        drawCosmosReadouts(ctx, width, height, now, holes.length);
       }
 
-      // The rays. On the ground, the track of every finished second of this minute
-      // stays, so there are as many tracks as seconds.
-      for (const { ray, since, hit } of hits) {
-        const age = ageAt(hit.along, since);
-        if (level === 0 && ray.second >= minuteStart && ray.second < second) {
-          drawTrack(ctx, hit.x, hit.y, hit.angle + Math.PI, ray.second, ray.heavy);
+      // Ray hits belong to the cosmos; the ground shows only spikes and shadows.
+      if (level === 2) {
+        for (const { ray, since, hit } of hits) {
+          const age = ageAt(hit.along, since);
+          drawRayHit(ctx, level, hit, age, ray);
         }
-        drawRayHit(ctx, level, hit, age, ray);
+      }
+
+      // The ground is drawn as ink on pale, then inverted: pale on black.
+      if (level === 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "difference";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
       }
 
       screen.texture.needsUpdate = true;

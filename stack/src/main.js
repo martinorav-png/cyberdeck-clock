@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createNavigation } from "./navigation.js";
 import { CONFIG } from "./config.js";
 import { createMaterials } from "./materials.js";
 import { createFrame } from "./frame.js";
@@ -16,7 +17,7 @@ const HOME = {
 const mount = document.getElementById("view");
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setClearColor(0xe4e4e1, 1);
+renderer.setClearColor(0x808080, 1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -33,7 +34,12 @@ const materials = createMaterials();
 const frame = createFrame(CONFIG, materials);
 const displays = createDisplays(CONFIG, materials, frame.anchorFor);
 scene.add(frame.group, displays.group);
-const radiation = createRadiation(scene, displays.displays);
+let debugTime = null;
+const radiation = createRadiation(scene, displays.displays, () => {
+  const now = new Date();
+  if (debugTime !== null) now.setHours(...debugTime, 0);
+  return now;
+});
 
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 for (const display of displays.displays) {
@@ -61,6 +67,7 @@ controls.mouseButtons = {
   RIGHT: THREE.MOUSE.PAN,
 };
 controls.update();
+const navigation = createNavigation(renderer.domElement, controls);
 
 const state = {
   frame: true,
@@ -133,6 +140,7 @@ function fitPerspectiveFromOrtho() {
 }
 
 function resetCamera() {
+  navigation.reset();
   if (state.projection !== "perspective") setProjection("perspective");
   cameraP.position.set(HOME.position[0], HOME.position[1], HOME.position[2]);
   controls.target.set(HOME.target[0], HOME.target[1], HOME.target[2]);
@@ -243,9 +251,14 @@ const panel = createPanel(CONFIG, displays.displays, {
     radiation.setMode(state.field);
     panel.setField(state.field);
   },
+  setTime(value) {
+    debugTime = value ? value.split(":").map(Number) : null;
+  },
   setProjection,
   resetCamera,
   resetAll() {
+    debugTime = null;
+    panel.resetTime();
     for (const display of displays.displays) display.reset();
     state.frame = true;
     state.braces = true;
@@ -287,7 +300,9 @@ resize();
 new ResizeObserver(resize).observe(mount);
 
 renderer.setAnimationLoop(() => {
-  radiation.update(Math.min(clock.getDelta(), 0.05));
+  const delta = Math.min(clock.getDelta(), 0.05);
+  radiation.update(delta);
+  navigation.update(delta);
   controls.update();
   renderer.render(scene, activeCamera);
 });
