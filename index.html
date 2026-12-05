@@ -1,53 +1,15 @@
 <!doctype html>
-
-<html lang="et">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="assets/styles/reset.css" />
-    <link rel="stylesheet" href="assets/styles/fonts.css" />
-    <link rel="stylesheet" href="assets/styles/variables.css" />
-    <link rel="stylesheet" href="assets/styles/typography.css" />
-    <link rel="stylesheet" href="assets/styles/style.css" />
-    <script src="assets/scripts/utilities.js"></script>
-    <script src="assets/scripts/time.js"></script>
-    <script src="assets/scripts/script.js"></script>
-    <script src="assets/scripts/boot.js"></script>
-    <title>ROBCO TERMLINK</title>
+    <title>Stack clock</title>
+    <script>
+      window.location.replace("./stack/" + window.location.search + window.location.hash);
+    </script>
+    <noscript><meta http-equiv="refresh" content="0;url=./stack/" /></noscript>
   </head>
   <body>
-    <div class="screen">
-      <pre id="output"></pre>
-
-      <div class="boot" id="boot">
-        <pre class="boot__text"><span id="boot-text"></span><span class="cursor" aria-hidden="true">█</span></pre>
-      </div>
-
-      <main class="main" id="terminal">
-        <header class="term-head">
-          <p>Welcome to ROBCO Industries (TM) Termlink</p>
-          <p class="dim">Personal Chronometer Interface</p>
-          <p class="rule" aria-hidden="true">----------------------------------------</p>
-          <p>SYSTEM STATUS: ONLINE</p>
-          <p>CLOCK MODULE: ACTIVE</p>
-        </header>
-
-        <section class="clock-block">
-          <div class="vaultboy" role="img" aria-label="Vault Boy"></div>
-          <p class="clock-label">LOCAL SYSTEM TIME</p>
-          <div class="clock">
-            <p id="hour" class="clock__unit"></p>
-            <span aria-hidden="true">:</span>
-            <p id="minute" class="clock__unit"></p>
-            <span aria-hidden="true">:</span>
-            <p id="second" class="clock__unit"></p>
-          </div>
-          <p class="date">
-            <span id="weekday"></span>, <span id="day"></span> <span id="month"></span>
-            <span id="year"></span>
-          </p>
-        </section>
-      </main>
-    </div>
+    <a href="./stack/">Open stack clock</a>
   </body>
 </html>
