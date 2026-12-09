@@ -62,8 +62,6 @@ The same Figma page holds other studies. Leave them alone unless the work is exp
 - A 24-hour clock drawn as 24 rings of minute marks.
 - Notes about pulling in outside data, such as satellite positions, and about turning a song’s length into a waveform.
 
-`sketches/aken.md` is a related thought from the clock sketches: one picture, cut into three panes, with something that crosses the cuts. It is not the specification for this rack.
-
 ## Where the code is
 
 `stack/index.html` is the model. Open it from a local server (`python -m http.server` in the project folder, then `/stack/`).
